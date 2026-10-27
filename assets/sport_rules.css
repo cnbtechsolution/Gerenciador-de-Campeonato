@@ -1,0 +1,4 @@
+/* CNBTV: complementos de regras sem trocar o desenho da V2/V3 */
+.rule-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:15px 0}
+.sport-set-row{margin-top:9px}.sport-set-row input{width:100%}
+@media(max-width:560px){.rule-grid{grid-template-columns:1fr}}

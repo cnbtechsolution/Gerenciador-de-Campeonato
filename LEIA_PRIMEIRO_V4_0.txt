@@ -1,0 +1,64 @@
+CNBTV CAMPEONATOS — V4.0 • RANKING AUTOMÁTICO E PAINEL COMPACTO
+Base preservada: V3.9 — painel de partida completo e responsivo.
+
+O QUE MUDOU
+1. Classificação > Jogos > placar > Editar resultado:
+   • PC: as duas equipes continuam separadas pelo placar/cronômetro central.
+     Espaços, colunas, botões e fontes foram compactados para retirar a
+     rolagem horizontal das duas tabelas de atletas.
+   • Celular: placar, cronômetro e histórico no topo, com ARAPARI/TURUI (ou
+     equipes do campeonato) uma abaixo da outra. Apenas rolagem vertical.
+   • Em cada elenco aparecem inicialmente cinco atletas. "Mostrar mais"
+     expande a lista, "Mostrar menos" volta à forma compacta.
+   • Continuam os botões de gols individuais, gols manuais, gol contra,
+     cartões, escalação, substituição, status, cronômetro e ocorrências.
+
+2. Rankings e votações > Ranking de jogadores:
+   • Novos totais AUTOMÁTICOS por atleta: gols, jogos, cartões amarelos,
+     cartões vermelhos DIRETOS, expulsões e gols contra.
+   • Mostra todos os jogadores cadastrados no campeonato, inclusive sem gols;
+     filtra por nome e ordena por gols, jogos, cartões, expulsões ou nome.
+   • Estatísticas oficiais vêm APENAS das partidas ENCERRADAS.
+   • Se a partida for reaberta, os eventos deixam de contar provisoriamente;
+     ao reencerrar contam novamente com o resultado corrigido.
+   • Partida NÃO REALIZADA não entra no ranking.
+   • Gols SEM AUTOR contam no placar, mas não são atribuídos a jogador.
+   • Expulsão por segundo amarelo conta como expulsão, não como vermelho direto.
+   • Os rankings cadastrados manualmente continuam na seção inferior,
+     "Rankings personalizados (cadastro manual)", com o botão Adicionar.
+   • "Enquetes e votações" continua independente, sem alteração.
+
+IMPORTANTE
+- Esta versão não grava uma segunda cópia de estatísticas por atleta:
+  calcula o ranking diretamente dos eventos das partidas. Assim não
+  duplica gols/cartões quando o organizador encerra novamente uma partida.
+- A imagem e a responsividade devem ser conferidas no seu computador/celular,
+  inclusive nas resoluções, fontes e tamanhos de tela usados no campeonato.
+- As 14 modalidades existentes foram mantidas. Gols/cartões registrados neste
+  painel são apropriados a modalidades por gols; não há estatísticas
+  detalhadas específicas novas para outros esportes nesta etapa.
+- A quantidade de jogos por atleta considera titularidade registrada,
+  substituição efetiva ou ocorrência vinculada ao jogador.
+- Registros sem autor e ações anteriores à identificação de um jogador não
+  podem ser atribuídos retroativamente sem edição explícita.
+
+COMO EXECUTAR PELO WINDOWS / IDLE
+1. NÃO APAGUE A V3.9. Faça cópia do banco de dados antes de testar.
+2. Descompacte TODO este ZIP em uma pasta nova, preservando a pasta assets.
+3. Abra app.py pelo IDLE do Python (3.10 ou superior) e pressione F5.
+4. Acesse http://127.0.0.1:8765/ no navegador do computador.
+5. No campeonato, visite Classificação e Rankings e votações.
+6. Teste com partida de demonstração: marque Em andamento, faça gols e
+   cartões, encerre, veja Ranking de jogadores, reabra e corrija.
+
+CUIDADOS COM OS DADOS
+- O banco local permanece em:
+  %USERPROFILE%\CNBTV_Campeonatos\dados\cnb_campeonatos.db
+- Antes da primeira inicialização da V4.0 com banco já existente, o app
+  gera uma cópia de segurança ANTES_DA_V4_0.db no diretório backups.
+- Mesmo assim, recomenda-se guardar cópia manual em outro disco/pasta.
+- O servidor local permanece vinculado a 127.0.0.1; não exponha essa porta
+  diretamente à internet. Uso em outro celular precisa de rede/publicação
+  adequadamente protegida.
+
+CNBTV — A TV QUE TEM A SUA CARA!

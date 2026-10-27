@@ -1,0 +1,34 @@
+CNBTV CAMPEONATOS — V3.9 • PAINEL ÚNICO DE PARTIDA
+Base: V3.8 Responsiva, recebida do usuário.
+
+COMO RODAR
+1. Faça backup do arquivo cnb_campeonatos.db do Windows antes de abrir.
+2. Descompacte TODO o ZIP em uma pasta separada; mantenha assets, app.py e resultado_editor.py juntos.
+3. Abra app.py no Python IDLE e pressione F5. Navegador: http://127.0.0.1:8765/
+4. Campeonato > Classificação > Jogos > clique no placar > item 3: Editar resultado.
+
+PAINEL ÚNICO
+- Na linha do atleta: ⚽ registra gol; ↩ registra gol contra; 🟨 e 🟥 aplicam cartões.
+- Um segundo amarelo identifica automaticamente o atleta como expulso.
+- A contagem de gols e cartões aparece na linha do jogador, inclusive após reabrir a tela.
+- O placar central tem botões + / – para gols SEM AUTOR IDENTIFICADO.
+- O histórico de ocorrências na MESMA TELA permite desfazer lançamentos errados.
+- Gol lançado sem autor pode ser associado depois ao jogador sem contabilizar novamente.
+- Seletor de status: Agendado, Em andamento, Encerrado, Não realizado.
+- Somente Encerrado conta na classificação. Não realizado não contabiliza pontos.
+- Cronômetro é salvo no banco e continua a contagem ao fechar a janela enquanto estiver em execução.
+- A classificação inclui CA e CV para futebol/futsal, somente de partidas encerradas.
+
+CUIDADOS
+- O botão menos do placar retira apenas gols sem autor. Para corrigir gol atribuído
+  a um atleta, use o ícone desfazer no histórico de ocorrências.
+- Ao mudar o status para Encerrado ou Não realizado, o cronômetro é parado.
+- Para corrigir uma partida encerrada, volte o status a Em andamento,
+  ajuste e encerre novamente; a classificação será calculada de novo.
+- Para usar no celular, a interface se adapta, mas esta distribuição Python
+  permanece limitada a 127.0.0.1. Não abra o servidor local diretamente à internet.
+- Restauração/remoção de partida e PDF completo seguem como etapas futuras.
+- Backup automático adicional: ANTES_DA_V3_9.db, antes da primeira abertura da V3.9.
+- Os diretórios backup_V1 e backup_V2 continuam no pacote inalterados.
+
+CNBTV — A TV QUE TEM A SUA CARA!

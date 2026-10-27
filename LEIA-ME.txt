@@ -1,0 +1,227 @@
+CNBTV CAMPEONATOS V3.4 — VISUAL FUTURISTA HUD (ATUALIZAÇÃO SEGURA)
+=======================================================================
+Esta versão usa o MESMO aplicativo da V3.3 e seu MESMO banco permanente.
+Não troca o background já configurado nem muda posições de telas, menus,
+formulários, botões e conteúdos. É uma mudança estética na folha
+assets/hud_v34.css, com efeito de vidro, bordas azul-ciano e luzes sutis.
+
+PARA ABRIR PELO IDLE
+1. Feche o app.py da versão antiga, principalmente para liberar porta 8765.
+2. Faça backup do banco permanente antes da atualização:
+   C:\Users\SEU_USUARIO\CNBTV_Campeonatos\dados\cnb_campeonatos.db
+   Guarde o backup fora dessa pasta (por exemplo, num pendrive).
+3. Extraia este ZIP numa nova pasta, mantendo todos os arquivos juntos.
+4. Abra app.py no IDLE e pressione F5.
+5. Site: http://127.0.0.1:8765/
+   Administração: http://127.0.0.1:8765/admin
+6. No /admin, selecione o modelo "HUD Ciano 2026" e clique
+   "Salvar identidade visual". Isso conserva os dados e ativa o novo tom.
+   Uma personalização já salva na V3.3 continua valendo; a V3.4 não
+   a sobrescreve. Os acabamentos de vidro também melhoram Aurora/Carbon/etc.
+7. Se quiser voltar ao visual antigo, escolha "CNB Clássico" no Admin.
+
+IMPORTANTÍSSIMO: os campeonatos NÃO ficam dentro deste ZIP. A V3.4 aponta
+para o mesmo banco da V3.3. NÃO EXCLUA a pasta CNBTV_Campeonatos\dados.
+Esta entrega NÃO inclui novo gerenciamento de partidas ao vivo; essa
+funcionalidade permanece como etapa futura.
+
+ARQUIVOS ALTERADOS: app.py (identificação/preset/asset), index.html (CSS),
+assets/app.js (preset visual) e assets/hud_v34.css (novo acabamento).
+Nenhuma mudança feita nas rotas, SQL, telas funcionais ou regras esportivas.
+
+------------------------------------------------------------------------
+
+CNBTV CAMPEONATOS V3.3 — BANCO LOCAL FIXO + ADMIN SEPARADO
+=============================================================
+Melhorias sobre a V3.2, preservando as 14 modalidades e regras específicas.
+
+1. OS CAMPEONATOS NÃO SOMEM AO TROCAR DE VERSÃO
+O banco SQLite agora fica FORA da pasta do código, dentro da pasta pessoal
+estável do Windows, no endereço:
+
+C:\Users\SEU_USUARIO\CNBTV_Campeonatos\dados\cnb_campeonatos.db
+
+As imagens enviadas ficam em:
+C:\Users\SEU_USUARIO\CNBTV_Campeonatos\dados\uploads
+
+Uma cópia do banco é feita na abertura, uma vez por dia, em:
+C:\Users\SEU_USUARIO\CNBTV_Campeonatos\dados\backups
+
+Os 30 backups diários mais recentes ficam disponíveis. Evite deixar
+só uma cópia no mesmo disco: faça também backup em pendrive ou nuvem.
+O programa mostra o caminho REAL dessas pastas no console do IDLE.
+
+2. IMPORTAÇÃO SEGURA DA V3.2
+IMPORTANTE: antes de atualizar, FECHE a versão anterior e faça uma cópia
+manual do arquivo cnb_campeonatos.db e da pasta uploads.
+
+Extraia esta V3.3 NA MESMA PASTA PAI onde a V3.2 foi extraída. Na primeira
+abertura, se ainda não existir banco fixo, a V3.3 importa automaticamente o
+banco antigo de CNB_Campeonatos_V3_2_REGRAS e as imagens da pasta uploads.
+A V3.3 NÃO apaga nem substitui o banco fixo caso já exista.
+
+Depois da migração, sempre execute as novas versões que usam este banco fixo.
+Se voltar a cadastrar dados na V3.2, eles ficarão na pasta antiga e não serão
+sincronizados automaticamente. Preserve backups antes de manipular arquivos.
+
+3. ENDEREÇOS DO NAVEGADOR
+Site dos campeonatos: http://127.0.0.1:8765/
+Painel administrativo: http://127.0.0.1:8765/admin
+
+O botão 'Admin • Personalizar CNBTV' abre o endereço /admin em outra aba,
+sem trocar a página pública. O painel Admin não mostra o menu do público.
+Se o navegador bloquear nova aba, ele abre /admin na aba atual.
+
+4. USO NO IDLE
+Abra app.py e aperte F5. Deixe o programa em execução enquanto usar
+ambos os endereços. Se outra versão ocupar a porta 8765, feche-a primeiro.
+
+5. LIMITAÇÕES JÁ CONHECIDAS
+- Operação de partidas ao vivo e súmula detalhada ainda são etapas pendentes.
+- A interface administrativa local NÃO usa senha nesta fase.
+- Não publique a porta 8765 na internet. Servidor limitado a 127.0.0.1.
+- Regras desportivas são ajustáveis, não substituem normas federativas.
+- Use a versão mais recente da mesma pasta de dados, não várias versões
+  simultaneamente, para evitar divergências.
+
+6. VERIFICAÇÃO RÁPIDA
+Abra a V3.3 no IDLE. Crie um campeonato e cadastre equipes. Feche o IDLE,
+abra o programa de novo e confirme o campeonato. Se quiser, extraia V3.3
+em outra pasta e execute de lá: o programa lerá o mesmo banco fixo.
+Abra /admin numa segunda aba e altere somente uma cor para confirmar.
+
+CNBTV CAMPEONATOS V3.2 — REGRAS POR MODALIDADE
+==================================================
+
+Atualização incremental sobre a V3.1 / V3 FUTURE (23/10/2026).
+
+O QUE ESTÁ IMPLEMENTADO
+- Seleção das 14 modalidades antes de criar o campeonato.
+- Perfis editáveis por modalidade em Configurações > Dados básicos > Regulamento da modalidade.
+- Padrões de período/pontuação: futebol, futsal, handebol, basquete, hóquei, eSports.
+- Vôlei, vôlei de praia e futevôlei: editor de pontos por set, validação de vitória em sets, pontuação especial 3x2 do vôlei na classificação.
+- Tênis e beach tênis: placar por games/set (6-0...6-4, 7-5, 7-6), melhor de 3; sem tie-break detalhado.
+- Xadrez: placares 1-0, 0-1, 0,5-0,5; tabela com 1 por vitória e 0,5 por empate.
+- Bocha: placar e alvo de pontos editável.
+- Atletismo: resultado por prova com marcas e ranking de menor tempo/maior distância.
+- Servidor verifica validade de placares e calcula classificação com resultados ENCERRADOS somente.
+- Regras editadas ficam gravadas no campeonato, sem alterar a identidade visual global.
+- Para preservar a integridade, a modalidade não pode ser alterada se já há partidas/resultados.
+
+O QUE CONTINUA PARA OUTRA ETAPA
+- Operação ao vivo (tempo, súmula, substituições, gols e cartões por jogador), rankings individuais por evento e menu completo da rodada.
+- Regras especiais detalhadas como tie-break no tênis, eSports por título, critérios avançados de desempate do xadrez, critérios de cada prova de atletismo, regulamento federativo completo.
+- Autenticação do painel Admin: a versão local de testes continua sem senha. NÃO publicar a porta na internet.
+
+IMPORTANTE SOBRE REGRAS
+São perfis iniciais configuráveis, NÃO substituem o regulamento oficial da federação,
+liga, categoria, competição ou arbitragem. Confira os padrões e ajuste o regulamento
+local antes de lançar partidas reais.
+
+INSTALAÇÃO E MIGRAÇÃO
+1. Salve cópia de seu arquivo cnb_campeonatos.db e pasta uploads ANTES de qualquer alteração.
+2. Extraia ZIP para uma nova pasta. Se V3.1 estiver em pasta irmã com nome
+   CNB_Campeonatos_V3_1_MODALIDADES, o programa tenta copiar os dados dela na primeira abertura.
+3. Alternativa segura: com as versões fechadas, copie banco e pasta uploads da V3.1
+   para a nova pasta CNB_Campeonatos_V3_2_REGRAS antes de iniciar.
+4. Abra app.py no Python IDLE e execute com F5. URL: http://127.0.0.1:8765.
+5. Para testar: criar campeonato > selecionar esporte > criar duas equipes >
+   Configurações > Regulamento da modalidade > Classificação > Adicionar partida.
+6. Se usar V2/V3/V3.1 ao mesmo tempo, feche o servidor anterior para liberar a porta 8765.
+
+TESTES INTERNOS
+14 perfis, validação de resultados, classificação com placares encerrados,
+registro de partidas, persistência SQLite, atletismo e bloqueio de troca de modalidade passaram.
+Sintaxe Python e JavaScript conferidas. A interface no navegador do seu PC requer validação manual.
+
+==================================================
+
+
+ATUALIZAÇÃO V3.1 — CAMPEONATOS ÚNICOS POR MODALIDADE
+=================================================
+- No botão + de Meus campeonatos, abre primeiro seleção visual com 14 modalidades:
+  Futebol, Futsal, Handebol, Basquete, Vôlei, Vôlei de praia, Futevôlei,
+  Tênis, Beach tênis, Xadrez, Bocha, Hóquei, Atletismo e Videogame / eSports.
+- Selecione o esporte > Continuar > digite nome/subtítulo > Criar campeonato.
+- A modalidade é salva junto do campeonato no SQLite, validada no servidor
+  e exibida na lista de campeonatos e na página interna.
+- Em Configurações > Dados básicos é possível consultar/ajustar a modalidade.
+- Campeonatos antigos continuam no banco; para competições antigas sem esse campo,
+  o visual assume Futebol, pois a V2 tinha regras de futebol como padrão.
+- IMPORTANTE: nesta etapa, a criação por modalidade funciona, mas regras de
+  pontuação, sets, súmulas e rankings específicos de cada esporte NÃO estão
+  automaticamente adaptados. Não use a pontuação padrão de futebol para esportes
+  como vôlei, tênis, atletismo ou xadrez sem ajustar as regras depois.
+- Os comandos das partidas ao vivo, edição detalhada de jogadores, cartões,
+  assistências e rankings automáticos permanecem na lista de etapas futuras.
+- Faça backup do SQLite antes de migrar da V3; o banco da V3.1 usa mesma estrutura.
+
+CNBTV CAMPEONATOS V3 FUTURE — IDENTIDADE VISUAL E ADMIN
+========================================================
+23 de outubro de 2026 | Desenvolvimento local da CNBTV
+
+O QUE MUDOU
+- O sistema continua com a ESTRUTURA DA V2 que foi aprovada: menu geral azul,
+  lista Meus campeonatos, menu azul interno, classificação com jogos e
+  Configurações em página inteira.
+- Novo acabamento 2026: painéis com transparência, efeito de vidro,
+  contornos, iluminação suave e detalhes flutuantes.
+- Painel Admin • Personalizar CNBTV no menu geral (seção Organizador).
+  Acessível também pelo rodapé do menu interno dos campeonatos.
+- Admin: cinco modelos (Aurora 2026, CNB Clássico, Carbon Pro, Crystal Ice,
+  Broadcast Red), nome, slogan, logomarca da emissora, imagem ambiente,
+  cores, transparência, intensidade dos contornos, bordas iluminadas,
+  iluminação ambiente e estilo de texto. Prévia antes de salvar.
+- Personalização salva em tabela própria `site_config` no SQLite.
+- Logo global da emissora NÃO altera o escudo e a capa individuais de campeonatos.
+- Todas as rotas, formulários e registros V2 permanecem na aplicação.
+
+COMO RODAR NO PYTHON IDLE
+1. Extraia o ZIP para uma pasta do computador (não rode direto do ZIP).
+2. Abra a pasta CNB_Campeonatos_V3_FUTURE.
+3. No IDLE: File > Open > app.py > Run > Run Module (F5).
+4. No navegador acesse http://127.0.0.1:8765
+5. Clique em Entrar > Entrar no painel local (modo de teste).
+6. Menu principal > Organizador > Admin • Personalizar CNBTV.
+7. Escolha um dos 5 modelos, ajuste a marca e pressione Salvar e aplicar.
+8. Para testar classificações: Meus campeonatos > selecione campeonato
+   > Classificação. Configurações continuam em página inteira.
+
+MIGRAR DADOS V2 / V1 SEM APAGAR NADA
+- GUARDE uma cópia de todo o projeto V2 antes de começar. Especialmente
+  o arquivo `cnb_campeonatos.db` e a pasta `uploads` com imagens.
+- Se a nova pasta V3.1 estiver lado a lado com `CNB_Campeonatos_V3_FUTURE` ou `CNB_Campeonatos_V2_VISUAL`,
+  a V3.1 tentará copiar automaticamente o SQLite da V3 (preferência) ou da V2 na PRIMEIRA execução.
+  Também reconhece pastas padronizadas da V1.
+- OU: com todos os servidores fechados, copie `cnb_campeonatos.db` da V2
+  para dentro de `CNB_Campeonatos_V3_FUTURE` ANTES de rodar.
+- Se existem escudos, logos e capas cadastrados, copie também todo o
+  conteúdo da pasta `uploads` original para a pasta `uploads` da V3.
+  A migração automática copia também imagens nomeadas no padrão do aplicativo, quando estão na pasta uploads da V2/V3.
+- Não sobrescreva um banco V3 com alterações recentes sem fazer backup.
+- A migração adiciona somente a tabela `site_config` sem excluir registros.
+- backup_V2 contém os fontes originais da V2 para consulta/recuperação;
+  backup_V1 permanece como na V2. Não rode os fontes dessa subpasta.
+
+LIMITAÇÕES REAIS (MESMAS DA V2)
+- Login local é demonstrativo, SEM senha e sem perfis de acesso reais.
+  A seção Admin NÃO deve ser publicada em servidor acessível pela internet
+  antes de implementar autenticação, autorização e segurança adequadas.
+- Os módulos de cartões, estatísticas ao vivo, súmula avançada, desempate
+  completo e transmissão integrada continuam pendentes como na V2.
+- A tabela de classificação básica usa resultados cadastrados e encerrados;
+  equipes de exemplo são apenas visualização (não criam registros no banco).
+- Não precisa instalar Flask ou pacotes de terceiros: Python 3.10+.
+- Não abra index.html isolado: sempre inicie app.py.
+- Porta 8765: feche a V1/V2 se estiverem abertas na mesma máquina.
+- Upload de logo e fundo aceita PNG/JPG/WebP até 3 MB por arquivo.
+
+TESTES REALIZADOS
+- Sintaxe Python e JavaScript válidas.
+- Confirmação de API de configurações (leitura, gravação, validação).
+- Interface testada com navegador isolado: criação de preview da marca,
+  aplicação de temas, salvamento de valores, navegação e preservação das
+  telas Meus campeonatos, Classificação e Configurações.
+- Teste local NÃO substitui validação de instalação no Windows/IDLE.
+
+CNBTV — A TV QUE TEM A SUA CARA!

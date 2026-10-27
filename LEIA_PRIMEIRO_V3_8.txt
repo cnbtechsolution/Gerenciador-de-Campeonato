@@ -1,0 +1,63 @@
+CNBTV CAMPEONATOS — V3.8 • EDITAR RESULTADO / RESPONSIVO
+24 de outubro de 2026 — versão de teste, construída a partir da V3.4 HUD do usuário.
+
+COMO ABRIR NO WINDOWS / IDLE
+1. Extraia TODO o arquivo ZIP em uma pasta própria. Não abra app.py dentro do ZIP.
+2. Preserve a pasta "assets" e o arquivo sport_rules.py junto de app.py.
+3. Dê duplo clique em app.py no IDLE do Python 3.10+ e pressione F5.
+4. O programa abre no navegador: http://127.0.0.1:8765/
+5. Entre no campeonato > Classificação > Jogos > clique no PLACAR de
+   uma partida cadastrada > opção 3: EDITAR RESULTADO.
+6. Se o programa da versão anterior estiver rodando, feche-o primeiro:
+   apenas um aplicativo pode usar a porta 8765 por vez.
+
+O QUE ESTÁ NESTA ETAPA
+- Usa toda a estrutura visual e de dados da V3.4 HUD, preservada no pacote.
+- O clique no placar mostra o menu com sete opções.
+- A opção 3 mostra a nova janela de operação, com equipes à esquerda/direita,
+  placar/cronômetro no centro, colunas na MESMA LINHA para Nº, jogador,
+  Titular/Reserva, Sair, Entrar, gol e cartões.
+- Editar número: toque/clique no Nº, digite ou use +/- e clique em Salvar.
+- Titular/Reserva: escolha em cada linha. A seleção fica salva por PARTIDA.
+- Substituição: primeiro clique na seta vermelha de quem SAI, depois na seta
+  verde de um RESERVA que ENTRA, confirme. O registro fica salvo por PARTIDA.
+- Com atletas previamente vinculados à equipe no cadastro, eles entram na
+  lista automaticamente. Se não houver vínculo, a própria tela permite
+  relacionar jogadores cadastrados e ainda não vinculados a outra equipe.
+- Tela redimensiona para celular. Nela as tabelas de jogadores deslizam
+  horizontalmente, mantendo todos os controles na mesma linha.
+- Adaptados também alguns espaços e controles móveis das telas gerais.
+
+IMPORTANTE — O QUE AINDA NÃO FOI ATIVADO (PRÓXIMAS ETAPAS)
+- Botões ⚽, cartão amarelo e vermelho são visuais e NÃO alteram gols ou cartões.
+- Cronômetro funciona para visualização enquanto a tela está aberta; ele NÃO
+  fica gravado no banco ainda.
+- PDF usa a impressão do navegador. O layout final da súmula não está pronto.
+- Restaurar e Remover no menu estão visíveis, mas NÃO executam a operação:
+  preservamos o banco porque suas ações serão analisadas posteriormente.
+- As demais opções mantêm seus caminhos básicos da V3.4; suas ações específicas
+  serão revisadas uma por uma, como combinado.
+- Se não houver partidas/equipes/jogadores cadastrados, a tela não inventa
+  equipes nem jogadores: primeiro é necessário incluí-los no campeonato.
+
+SEGURANÇA DOS DADOS
+- A versão original V3.4 permanece no seu computador, se você não sobrescrevê-la.
+- O banco existente está em %USERPROFILE%\CNBTV_Campeonatos\dados\cnb_campeonatos.db
+- A V3.8 cria UMA tabela adicional chamada partida_editor_v38 para o estado
+  dos atletas e as substituições; não altera o conteúdo das tabelas anteriores.
+- Na primeira abertura com um banco pré-existente cria o backup
+  %USERPROFILE%\CNBTV_Campeonatos\dados\backups\ANTES_DA_V3_8.db
+- Recomenda-se ainda copiar manualmente o seu banco antes de qualquer teste.
+- O servidor usa somente 127.0.0.1 por segurança. A interface se adapta ao
+  celular, mas para acessá-la de OUTRO aparelho serão necessários publicação
+  ou acesso de rede com autenticação. Não exponha a porta 8765 à internet.
+
+DENTRO DO PROJETO
+app.py                 servidor da versão original com poucas rotas adicionais
+resultado_editor.py    regras e dados isolados da tela Editar resultado
+assets/resultado_v38.js nova interface e cliques no placar
+assets/resultado_v38.css estilos desktop, tablet e celular
+index.html             inclui os dois novos arquivos de interface
+Demais arquivos da V3.4, originais (sem alterações).
+
+CNBTV — A TV QUE TEM A SUA CARA!

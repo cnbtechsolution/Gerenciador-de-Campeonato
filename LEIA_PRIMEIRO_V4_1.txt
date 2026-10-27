@@ -1,0 +1,35 @@
+CNBTV CAMPEONATOS V4.1 — REDE LOCAL, NAVEGAÇÃO E COMPACTAÇÃO
+============================================================
+BASE: V4.0 (estatísticas de atletas ligadas a partidas encerradas).
+
+MELHORIAS DESTA VERSÃO
+1. Consolida larguras do editor de resultados para evitar barras de rolagem horizontais;
+   mantém duas equipes e o controle central no desktop; no celular mostra 5 jogadores
+   por equipe e botão para revelar os demais, times um abaixo do outro.
+2. Libera acesso do celular pela rede Wi-Fi local sem instalar nada no aparelho.
+3. Botão VOLTAR do navegador, dentro de um campeonato, regressa ao INÍCIO do
+   campeonato (sem sair para a lista geral e mantendo o menu).
+
+COMO TESTAR
+1. Feche outras versões na porta 8765. Extraia este ZIP para uma pasta NOVA.
+2. Faça uma cópia do banco: C:\Users\SEU_USUARIO\CNBTV_Campeonatos\dados\cnb_campeonatos.db
+3. Abra app.py pelo IDLE do computador com Python 3.10+ e pressione F5.
+4. No computador: http://127.0.0.1:8765
+5. No celular: conecte ao MESMO Wi-Fi do PC. No console do IDLE procure
+   “No CELULAR” e digite o endereço mostrado, tipo http://192.168.1.100:8765
+   (o IP é apenas exemplo, use o que aparece no seu IDLE).
+6. Caso o celular não conecte: no Windows, permita acesso do Python pela rede
+   PRIVADA no Firewall. Confira que os aparelhos não estejam numa rede "Convidado"
+   ou com "Isolamento de clientes" habilitado.
+7. Navegue Campeonato > Classificação > Placar > Editar resultado.
+8. Confira o ranking em Rankings e votações > Ranking de jogadores.
+
+SEGURANÇA
+- Painel atual é de TESTES e NÃO possui autenticação. Todos os dispositivos na
+  mesma rede Wi-Fi confiável podem alterar o sistema enquanto ele está ligado.
+- Não use redes públicas e NÃO abra/encaminhe a porta 8765 no roteador.
+- O servidor recusa IPs de origem fora de faixas privadas locais.
+- O computador deve permanecer ligado e com o app.py aberto no IDLE.
+- NÃO apague o banco SQLite em CNBTV_Campeonatos/dados ao trocar de versão.
+
+CNBTV — A TV QUE TEM A SUA CARA!

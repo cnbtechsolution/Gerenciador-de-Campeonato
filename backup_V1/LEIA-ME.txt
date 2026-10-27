@@ -1,0 +1,1 @@
+Arquivo original da V1. NÃO EXECUTE para iniciar a V2. Use ../app.py.

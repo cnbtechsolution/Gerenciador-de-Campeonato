@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: cnbtv-campeonatos
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py
+    healthCheckPath: /health
+    envVars:
+      - key: CNB_ONLINE
+        value: '1'
+      - key: DATABASE_URL
+        sync: false
+      - key: CNB_ADMIN_USER
+        sync: false
+      - key: CNB_ADMIN_PASSWORD
+        sync: false

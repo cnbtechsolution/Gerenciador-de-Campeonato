@@ -1,0 +1,111 @@
+/* CNBTV Campeonatos V3.4 | HUD Ciano 2026
+   Apenas acabamento visual. Não altera fundo do site, geometria, fluxos,
+   IDs, API, dados, cadastros ou o funcionamento do painel /admin.
+   Para recuperar a aparência anterior, use o tema CNB Clássico no Admin. */
+
+/* Tons de vidro e luz sutil inspirados em interfaces de navegação HUD. */
+html:not([data-theme="classic"]) {
+  --hud-edge: color-mix(in srgb, var(--brand-accent) 43%, rgba(255,255,255,.75));
+  --hud-edge-soft: color-mix(in srgb, var(--brand-accent) 19%, rgba(255,255,255,.65));
+  --hud-depth: color-mix(in srgb, var(--brand-primary) 17%, transparent);
+}
+
+/* Navegação mantém medidas e posições existentes. Somente material/cor. */
+html:not([data-theme="classic"]) .workspace-side,
+html:not([data-theme="classic"]) .champ-side {
+  background-image:
+    radial-gradient(circle at 14% 9%,color-mix(in srgb,var(--brand-accent) 22%,transparent),transparent 36%),
+    repeating-linear-gradient(90deg,transparent 0 38px,rgba(141,226,255,.035) 39px 40px),
+    linear-gradient(145deg,color-mix(in srgb,var(--brand-primary) 82%,#071528),var(--brand-primary) 66%,#0b2248);
+  border-color: color-mix(in srgb,var(--brand-accent) 28%,rgba(255,255,255,.28));
+  box-shadow: 0 16px 45px rgba(7,33,78,.22),inset -1px 0 rgba(135,236,255,.17);
+}
+html:not([data-theme="classic"]) .sidebar-item.active,
+html:not([data-theme="classic"]) .champ-nav.active {
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.28), 0 0 17px color-mix(in srgb,var(--brand-accent) 19%,transparent);
+}
+html:not([data-theme="classic"]) .sidebar-item:focus-visible,
+html:not([data-theme="classic"]) .champ-nav:focus-visible {
+  outline: 2px solid var(--brand-accent); outline-offset: 2px;
+}
+
+/* Card glass, sem deslocamento ou alteração de conteúdo. */
+html:not([data-theme="classic"]) .card,
+html:not([data-theme="classic"]) .champ-card,
+html:not([data-theme="classic"]) .stat-card,
+html:not([data-theme="classic"]) .settings-section,
+html:not([data-theme="classic"]) .savebar,
+html:not([data-theme="classic"]) .games-box,
+html:not([data-theme="classic"]) .modal,
+html:not([data-theme="classic"]) .visual-block,
+html:not([data-theme="classic"]) .standings-card {
+  background: linear-gradient(136deg,rgba(255,255,255,.30),rgba(232,248,255,.055) 48%,rgba(255,255,255,.18)), rgba(255,255,255,var(--brand-alpha));
+  border-color: var(--hud-edge-soft);
+  box-shadow: 0 17px 40px rgba(16,46,88,.12),inset 0 1px rgba(255,255,255,.93),inset 0 -1px rgba(49,166,214,.11);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  backdrop-filter: blur(18px) saturate(125%);
+}
+html:not([data-theme="classic"]) .champ-card:hover,
+html:not([data-theme="classic"]) .card:hover {
+  border-color: var(--hud-edge);
+  box-shadow: 0 21px 47px rgba(9,44,90,.17),inset 0 1px rgba(255,255,255,.96),0 0 0 1px color-mix(in srgb,var(--brand-accent) 12%,transparent);
+}
+html:not([data-theme="classic"]) .sport-card {
+  background: linear-gradient(155deg,rgba(255,255,255,.92),rgba(220,246,255,.72));
+  border-color: var(--hud-edge-soft);
+  box-shadow: inset 0 1px rgba(255,255,255,.9),0 9px 17px rgba(16,49,100,.07);
+}
+html:not([data-theme="classic"]) .sport-card.chosen {
+  background: linear-gradient(142deg,rgba(233,250,255,.98),rgba(200,240,252,.91));
+  border-color: var(--brand-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb,var(--brand-accent) 24%,transparent),0 8px 22px rgba(12,93,138,.12);
+}
+
+/* Botões, cabeçalhos e campos conservam altura, largura e local. */
+html:not([data-theme="classic"]) .btn.navy,
+html:not([data-theme="classic"]) .btn.primary,
+html:not([data-theme="classic"]) .float-add {
+  background-image: linear-gradient(115deg,var(--brand-primary) 5%,color-mix(in srgb,var(--brand-primary) 72%,var(--brand-accent)) 100%);
+  border-color: color-mix(in srgb,var(--brand-accent) 40%,rgba(255,255,255,.7));
+  box-shadow: 0 9px 22px var(--hud-depth),inset 0 1px rgba(255,255,255,.25);
+}
+html:not([data-theme="classic"]) .body-ribbon,
+html:not([data-theme="classic"]) .full-top,
+html:not([data-theme="classic"]) .admin-route-top {
+  background-image:linear-gradient(109deg,color-mix(in srgb,var(--brand-primary) 92%,#04142e),var(--brand-primary) 61%,color-mix(in srgb,var(--brand-primary) 79%,var(--brand-accent)));
+  box-shadow:inset 0 -1px color-mix(in srgb,var(--brand-accent) 25%,transparent),0 6px 21px rgba(12,43,85,.13);
+}
+html:not([data-theme="classic"]) .modal-overlay {
+  background:rgba(3,15,36,.64);
+  -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+}
+html:not([data-theme="classic"]) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html:not([data-theme="classic"]) select,
+html:not([data-theme="classic"]) textarea {
+  border-color:color-mix(in srgb,var(--brand-accent) 19%,#a8bad0);
+  box-shadow:inset 0 1px 3px rgba(23,66,102,.035);
+}
+html:not([data-theme="classic"]) input:focus-visible,
+html:not([data-theme="classic"]) textarea:focus-visible,
+html:not([data-theme="classic"]) select:focus-visible {
+  outline:2px solid var(--brand-accent); outline-offset:1px;
+}
+html:not([data-theme="classic"]) .theme-preset.selected {
+  border-color:var(--brand-accent);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--brand-accent) 19%,transparent),0 9px 21px rgba(12,71,106,.10);
+}
+html:not([data-theme="classic"]) .mini-stage {
+  border-color: var(--brand-accent);
+  box-shadow:0 15px 37px rgba(8,50,103,.16),0 0 0 1px color-mix(in srgb,var(--brand-accent) 19%,transparent);
+}
+html:not([data-theme="classic"]) .mini-stage-side {
+  background:linear-gradient(150deg,var(--brand-primary),color-mix(in srgb,var(--brand-primary) 78%,var(--brand-accent)));
+}
+
+/* Respeita configurações pessoais: se bordas luminosas forem desligadas, sem halos extras. */
+html[data-glow="false"] .champ-card:hover,
+html[data-glow="false"] .card:hover {box-shadow:0 17px 36px rgba(10,44,90,.12),inset 0 1px rgba(255,255,255,.9)}
+@media(prefers-reduced-motion:reduce) {
+  html:not([data-theme="classic"]) .card,
+  html:not([data-theme="classic"]) .champ-card {transition:none}
+}
