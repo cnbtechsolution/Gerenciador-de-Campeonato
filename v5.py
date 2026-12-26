@@ -129,7 +129,9 @@ def report(c,cid,kind,pid=None):
         rows=[['Partida',p['nome']+' x '+p['adversario']],['Fase / rodada',str(p['fase'])+' / '+str(x.get('rodada',''))],['Data / hora',str(x.get('data',''))+' '+str(x.get('hora',''))],['Local',x.get('local','')],['Arbitragem',x.get('arbitro') or x.get('arbitragem') or '________________'],['Resultado',str(p['placar_a'])+' x '+str(p['placar_b']) if p['status']!='Agendado' else '___ x ___'],['Status',p['status']]]
         for team,players in data['elencos'].items():
             rows.append(['Equipe',team])
-            for a in players: rows.append(['Atleta',f"{a['numero']} - {a['nome']} | {a['situacao']} | Gols {a['gols']} | CA {a['amarelos']} | CV {a['vermelhos']}"])
+            for a in players:
+                if not a.get('relacionado',True):continue
+                rows.append(['Atleta',f"{a['numero']} - {a['nome']} | {a['situacao']} | Gols {a['gols']} | CA {a['amarelos']} | CV {a['vermelhos']}"])
         for ev in data['eventos']:
             rows.append(['Ocorrência',' | '.join(str(ev.get(k,'')) for k in ('tipo','equipe','jogador','minuto'))])
         rows.extend([['Observações','________________________________________________'],['Árbitro','________________________________________________'],['Responsável A','________________________________________________'],['Responsável B','________________________________________________']])
