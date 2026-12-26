@@ -56,14 +56,14 @@ def model(c,cid,kind,pid):
                     if e.get('segundo_amarelo'):groups['vermelho'].append(row[:3]+[val(row[3])+' (2º amarelo)',row[4]])
                 elif k=='vermelho':groups[k].append(row)
                 elif k=='substituicao':groups[k].append([t,p,e.get('equipe',''),e.get('numero_entra',''),e.get('entra',''),e.get('numero_sai',''),e.get('sai','')])
-                else:groups['outros'].append([t,p,k,e.get('equipe',''),e.get('jogador','')])
+                else:groups['outros'].append([t,p,'Falta' if k=='falta' else k,e.get('equipe',''),e.get('jogador','')])
             return groups
         chronology=[
           ('Entrada mandante',notes.get('entrada_a_1',''),notes.get('atraso_a_1',''),notes.get('entrada_a_2',''),notes.get('atraso_a_2','')),
           ('Entrada visitante',notes.get('entrada_b_1',''),notes.get('atraso_b_1',''),notes.get('entrada_b_2',''),notes.get('atraso_b_2','')),
           ('Início',comp[0],notes.get('atraso_inicio_1',''),comp[2],notes.get('atraso_inicio_2','')),
           ('Término',notes.get('termino_1',''),notes.get('acrescimo_1',''),comp[3],notes.get('acrescimo_2',''))]
-        rosters=[(team,teams.get(team,{}).get('tecnico',''),[[r['numero'],r['nome'],r['situacao'],r['gols'],r['amarelos'],r['vermelhos'],''] for r in rows]) for team,rows in info['elencos'].items()]
+        rosters=[(team,teams.get(team,{}).get('tecnico',''),[[r['numero'],r['nome'],r['situacao'],r['gols'],r['amarelos'],r['vermelhos'],''] for r in rows if r.get('relacionado',True)]) for team,rows in info['elencos'].items()]
         staff=[]
         for r in records(c,cid,'equipe_tecnica'):
             ex=r['extra'];team=ex.get('equipe','')
@@ -71,7 +71,7 @@ def model(c,cid,kind,pid):
         return dict(title=cfg.get('titulo',''),logo=cfg.get('logo',''),match=str(pid),a=g['nome'],b=x.get('adversario',''),score=score(g),
             metadata=meta(cfg,g),rosters=rosters,team_styles={t:team_style(teams.get(t,{})) for t in info['elencos']},
             officials=officials(x),chronology=chronology,groups=group_events(),staff=staff,
-            complement=list(zip(['Início real','Intervalo / parcial','Reinício','Final real','Prorrogação / pênaltis'],comp))+[('Faltas A',notes.get('faltas_a','')),('Faltas B',notes.get('faltas_b','')),('Observações',notes.get('observacoes',''))])
+            complement=list(zip(['Início real','Intervalo / parcial','Reinício','Final real','Prorrogação / pênaltis'],comp))+[('Faltas A',notes.get('faltas_a') or sum(1 for e in info['eventos'] if e.get('tipo')=='falta' and e.get('equipe')==g['nome'])),('Faltas B',notes.get('faltas_b') or sum(1 for e in info['eventos'] if e.get('tipo')=='falta' and e.get('equipe')==x.get('adversario'))),('Observações',notes.get('observacoes',''))])
     if kind=='carteirinhas':
         cfg,rows=players(c,cid,pid)
         return dict(title=cfg.get('titulo',''),logo=cfg.get('logo',''),cards=[dict(nome=r['nome'],equipe=r['extra'].get('equipe',''),camisa=r['extra'].get('camisa',''),posicao=r['extra'].get('posicao',''),categoria=cfg.get('categoria',''),modalidade=cfg.get('modalidade',''),validade=date_br(cfg.get('termino') or 'Até o fim da competição'),ident=f'{cid}-{r["id"]}',foto=r['extra'].get('foto',''),nascimento=date_br(r['extra'].get('nascimento','')),**team_style(teams.get(r['extra'].get('equipe',''),{}))) for r in rows])
