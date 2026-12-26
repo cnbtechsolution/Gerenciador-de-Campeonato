@@ -63,7 +63,7 @@ def ranking_jogadores(c, campeonato_id):
             team = str(attr.get('equipe') or athletes[aid]['equipe'] or '')
             if team not in participant_teams:
                 continue
-            if attr.get('situacao') == 'Titular' or attr.get('entrou'):
+            if attr.get('relacionado',True) and (attr.get('situacao') == 'Titular' or attr.get('entrou')):
                 involved.add(aid)
         for ev in occurrences:
             if not isinstance(ev, dict):
@@ -97,3 +97,4 @@ def ranking_jogadores(c, campeonato_id):
     values = sorted(athletes.values(), key=lambda x: (-x['gols'], -x['jogos'], x['nome'].casefold(), x['id']))
     return {'campeonato_id': cid, 'partidas_encerradas': encerradas,
             'gols_sem_autor': nao_identificados, 'total_jogadores': len(values), 'jogadores': values}
+
