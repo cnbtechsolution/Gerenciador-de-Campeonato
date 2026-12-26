@@ -117,3 +117,8 @@ def init_postgres(c):
         nome TEXT PRIMARY KEY, mime TEXT NOT NULL, conteudo BYTEA NOT NULL)''')
     c.execute('CREATE INDEX IF NOT EXISTS idx_registros_campeonato_modulo ON registros(campeonato_id,modulo)')
     c.execute('CREATE INDEX IF NOT EXISTS idx_registros_campeonato_nome ON registros(campeonato_id,nome)')
+
+
+    # Bloqueia acesso direto via roles anônimas do Supabase; backend usa o proprietário.
+    for name in ("campeonatos","site_config","registros","partida_editor_v38","arquivos_upload"):
+        c.execute("ALTER TABLE "+name+" ENABLE ROW LEVEL SECURITY")
