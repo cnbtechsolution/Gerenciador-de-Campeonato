@@ -1,8 +1,8 @@
 services:
   - type: web
-    name: cnbtv-campeonatos-v51
+    name: cnbtv-campeonatos-v52
     runtime: python
-    branch: cnbtv-v51
+    branch: cnbtv-v52
     plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: python app.py
