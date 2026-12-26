@@ -45,3 +45,8 @@ O teste visual via Chromium não pôde ser executado: binário do navegador indi
 - Usar health /health; validar logs, portal privado/público e acesso administrativo no domínio efetivamente retornado pelo Render. Não há URL pública confirmada nesta entrega.
 - Revisar política de publicação dos nomes de atletas (especialmente menores) e consentimentos antes da estreia.
 - Testar com uma competição de homologação real e revisar regras específicas CNB TV (desempate, W.O., suspensões, definição de sorteio).
+
+### Ambiente conectado verificado
+- Render: workspace My Workspace consultado. Não há serviço com o nome CNBTV Campeonatos ou CNBTV Campeonatos V5 na lista atual; os demais serviços não foram modificados.
+- Supabase: único projeto listado, `cnbtech-solution`, está INACTIVE. Não foi reativado nem reutilizado, pois pertence a outro contexto. Escolher banco dedicado antes do deploy.
+- YAML analisado localmente sem erro de sintaxe; CLI Render ausente, portanto validação oficial do Blueprint pendente.
