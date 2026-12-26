@@ -200,6 +200,68 @@ def network_addresses():
         pass
     return sorted(ip for ip in found if ipaddress.ip_address(ip).is_private and not ipaddress.ip_address(ip).is_loopback)
 
+def organizar_grupos(c, d):
+    cid = int(d['cid'])
+    acao = d['acao']
+    if not is_postgres():
+        c.execute('BEGIN IMMEDIATE')
+    lock = ' FOR UPDATE' if is_postgres() else ''
+    row = c.execute('SELECT dados FROM campeonatos WHERE id=?' + lock, (cid,)).fetchone()
+    if not row:
+        raise ValueError('Campeonato inválido')
+    cfg = json.loads(row['dados'])
+    if cfg.get('modalidade') == 'atletismo':
+        raise ValueError('Use o painel de provas')
+    teams = list(c.execute("SELECT id,nome,extra FROM registros WHERE campeonato_id=? AND modulo='equipes' ORDER BY id" + lock, (cid,)))
+    names = [t['nome'] for t in teams]
+    if len(set(s.strip().casefold() for s in names)) != len(names):
+        raise ValueError('Corrija os nomes repetidos antes de organizar os grupos')
+    labels = d['nomes']
+    if not isinstance(labels, list) or not 1 <= len(labels) <= 16 or any(
+            not isinstance(x, str) or not 1 <= len(x.strip()) <= 40 for x in labels):
+        raise ValueError('Use de 1 a 16 nomes de até 40 caracteres')
+    labels = [s.strip() for s in labels]
+    if len(set(s.casefold() for s in labels)) != len(labels):
+        raise ValueError('Os grupos precisam de nomes diferentes')
+    groups = {chr(65+i): [] for i in range(len(labels))}
+    extras = [json.loads(t['extra'] or '{}') for t in teams]
+    if acao in ('salvar', 'gerar'):
+        for name, extra in zip(names, extras):
+            key = extra.get('grupo') or 'Sem grupo'
+            if key in groups:
+                groups[key].append(name)
+            elif key != 'Sem grupo' or acao == 'gerar':
+                raise ValueError('Confira o grupo de ' + name)
+    else:
+        raise ValueError('Ação inválida')
+    count = 0
+    if acao == 'gerar':
+        if any(len(g) < 2 for g in groups.values()):
+            raise ValueError('Inclua pelo menos duas equipes em cada grupo')
+        for row in c.execute("SELECT extra FROM registros WHERE campeonato_id=? AND modulo='partidas'", (cid,)):
+            if (json.loads(row['extra'] or '{}').get('fase') or '1ª Fase') == '1ª Fase':
+                raise ValueError('A primeira fase já tem jogos. Nenhuma partida foi duplicada.')
+        for key, pool in groups.items():
+            if len(pool) % 2:
+                pool.append(None)
+            for rodada in range(1, len(pool)):
+                for i in range(len(pool)//2):
+                    a, b = pool[i], pool[-1-i]
+                    if None in (a, b):
+                        continue
+                    if (i == 0 and rodada % 2 == 0) or i % 2:
+                        a, b = b, a
+                    data = dict(adversario=b, grupo=key, fase='1ª Fase', rodada=rodada,
+                                status='Agendado', gols1=0, gols2=0)
+                    c.execute("INSERT INTO registros(campeonato_id,modulo,nome,extra) VALUES (?,?,?,?)",
+                              (cid, 'partidas', a, json.dumps(data)))
+                    count += 1
+                pool = [pool[0], pool[-1]] + pool[1:-1]
+    cfg['nomes_grupos'] = labels
+    c.execute('UPDATE campeonatos SET dados=? WHERE id=?', (json.dumps(cfg), cid))
+    return dict(ok=True, nomes=labels, partidas=count)
+
+
 class Handler(BaseHTTPRequestHandler):
     def authenticated(self):
         if not cloud_mode():
@@ -295,6 +357,9 @@ class Handler(BaseHTTPRequestHandler):
                 rule=normalized(cfg.get('modalidade','futebol'),cfg.get('regras_esporte'))
                 teams=[r['nome'] for r in c.execute("SELECT nome FROM registros WHERE campeonato_id=? AND modulo='equipes'",(cid,))]
                 games=[{'id':r['id'],'nome':r['nome'],'extra':json.loads(r['extra'] or '{}')} for r in c.execute("SELECT id,nome,extra FROM registros WHERE campeonato_id=? AND modulo='partidas'",(cid,))]
+                fase = q.get('fase', [''])[0]
+                if fase:
+                    games = [g for g in games if (g['extra'].get('fase') or '1ª Fase') == fase]
                 table=standings(rule,teams,games) if rule['metodo']!='marca' else []
                 if rule['metodo']=='placar':
                     game_map={g['id']:g for g in games if g['extra'].get('status')=='Encerrado'}
@@ -355,6 +420,8 @@ class Handler(BaseHTTPRequestHandler):
                     (UPLOADS/name).write_bytes(raw)
                 return jsonreply(self,{'ok':True,'url':'/uploads/'+name})
             with conn() as c:
+                if p=='/api/grupos':
+                    return committed_reply(self, c, organizar_grupos(c, d))
                 if p=='/api/partida/editor/acao':
                     return committed_reply(self,c,editor_post(c,d))
                 if p=='/api/visual/salvar':
