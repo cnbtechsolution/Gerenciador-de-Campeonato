@@ -118,6 +118,28 @@ class Central(unittest.TestCase):
             self.assertIn('Atleta Azul',''.join(p.extract_text() for p in pages))
             if os.getenv('CNB_TEST_OUTPUT'):
                 Path(os.getenv('CNB_TEST_OUTPUT'),kind+'.pdf').write_bytes(blob)
+            from docx import Document
+            from openpyxl import load_workbook
+            base=f'/api/central/documento?cid={cid}&tipo={kind}&id={ident}'
+            for fmt in ('docx','xlsx','csv'):
+                code,raw=self.req(base+'&formato='+fmt);self.assertEqual(code,200,raw[:300])
+                if fmt=='docx':
+                    doc=Document(io.BytesIO(raw))
+                    def text_of(container):
+                        return ' '.join(p.text for p in container.paragraphs)+' '+ ' '.join(text_of(cell) for t in container.tables for row in t.rows for cell in row.cells)
+                    content=text_of(doc)
+                elif fmt=='xlsx':
+                    wb=load_workbook(io.BytesIO(raw))
+                    content=' '.join(str(cell.value or '') for ws in wb for row in ws for cell in row)
+                    self.assertTrue(all(cell.data_type!='f' for ws in wb for row in ws for cell in row))
+                else:content=raw.decode('utf-8-sig')
+                self.assertIn('Atleta Azul',content)
+                self.assertNotIn('SEGREDO',content)
+                if kind=='sumula':
+                    for value in ('Azul','Vermelho','Ocorrência registrada','20:00','20:40','Árbitro Teste'):
+                        self.assertIn(value,content)
+            self.assertEqual(self.req(base+'&formato=exe')[0],400)
+
         status,png=self.req(f'/api/central/arte?cid={cid}&id={g1}');self.assertEqual(status,200)
         from PIL import Image
         self.assertEqual(Image.open(io.BytesIO(png)).size,(1080,1080))
