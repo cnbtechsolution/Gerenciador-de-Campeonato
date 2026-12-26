@@ -1,4 +1,4 @@
-"""CNBTV CAMPEONATOS V5.3 — IDLE/SQLite ou Render/Supabase PostgreSQL."""
+"""CNBTV CAMPEONATOS V5.4 — IDLE/SQLite ou Render/Supabase PostgreSQL."""
 import base64
 import json
 import mimetypes
@@ -723,7 +723,7 @@ def main():
     except OSError:
         print(f'Porta {PORT} ocupada. Feche outro programa nessa porta.'); return
     url=f'http://127.0.0.1:{PORT}'
-    print('\nCNBTV CAMPEONATOS V5.3 — SUPABASE / GITHUB / RENDER / IDLE')
+    print('\nCNBTV CAMPEONATOS V5.4 — SUPABASE / GITHUB / RENDER / IDLE')
     print('No computador:', url)
     addresses=[]
     if cloud_mode():
