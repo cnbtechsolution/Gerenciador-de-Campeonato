@@ -1,4 +1,4 @@
-"""CNBTV CAMPEONATOS V5.1 — IDLE/SQLite ou Render/Supabase PostgreSQL."""
+"""CNBTV CAMPEONATOS V5.2 — IDLE/SQLite ou Render/Supabase PostgreSQL."""
 import base64
 import json
 import mimetypes
@@ -423,7 +423,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_bytes(output.getvalue(),'application/zip',filename='CNBTV-backup-'+date.today().isoformat()+'.zip')
             except OSError:return jsonreply(self,{'erro':'Não foi possível criar backup'},500)
         with conn() as c:
-            if p in ('/central','/documentos','/api/central/documento','/api/central/snapshot','/api/central/arte'):
+            if p in ('/central','/documentos','/api/central/documento','/api/central/snapshot','/api/central/arte') or (p=='/api/exportar' and q.get('tipo',[''])[0] in ('sumula','carteirinhas')):
                 try:
                     cid=int(q.get('cid',['0'])[0]);pid=int(q.get('id',['0'])[0]);kind=q.get('tipo',[''])[0];visual=visual_config(c)
                     if p=='/central':return self.send_bytes(cnb_ops.admin_page(c,q,visual,self.role).encode('utf-8'),'text/html; charset=utf-8')
@@ -440,7 +440,11 @@ class Handler(BaseHTTPRequestHandler):
                         return path.read_bytes() if path.is_file() and path.stat().st_size<=3000000 else None
                     if p=='/api/central/arte':
                         return self.send_bytes(cnb_docs.result_art(c,cid,pid,visual,load_image),'image/png',filename='CNBTV-resultado-'+str(pid)+'.png')
-                    return self.send_bytes(cnb_docs.pdf_doc(c,cid,kind,pid,visual,load_image),'application/pdf',filename='CNBTV-'+kind+'.pdf')
+                    fmt=q.get('formato',['pdf'])[0].lower()
+                    if fmt=='pdf':return self.send_bytes(cnb_docs.pdf_doc(c,cid,kind,pid,visual,load_image),'application/pdf',filename='CNBTV-'+kind+'.pdf')
+                    import cnb_office
+                    mime,blob=cnb_office.export(c,cid,kind,pid,fmt,visual,load_image)
+                    return self.send_bytes(blob,mime,filename='CNBTV-'+kind+'.'+fmt)
                 except PermissionError:return jsonreply(self,{'erro':'Acesso restrito'},403)
                 except (ValueError,KeyError,TypeError) as e:return jsonreply(self,{'erro':str(e)},400)
             if p=='/api/exportar':
@@ -716,7 +720,7 @@ def main():
     except OSError:
         print(f'Porta {PORT} ocupada. Feche outro programa nessa porta.'); return
     url=f'http://127.0.0.1:{PORT}'
-    print('\nCNBTV CAMPEONATOS V5.1 — SUPABASE / GITHUB / RENDER / IDLE')
+    print('\nCNBTV CAMPEONATOS V5.2 — SUPABASE / GITHUB / RENDER / IDLE')
     print('No computador:', url)
     addresses=[]
     if cloud_mode():
