@@ -1,4 +1,4 @@
-"""CNBTV CAMPEONATOS V5.0 — IDLE/SQLite ou Render/Supabase PostgreSQL."""
+"""CNBTV CAMPEONATOS V5.1 — IDLE/SQLite ou Render/Supabase PostgreSQL."""
 import base64
 import json
 import mimetypes
@@ -15,6 +15,12 @@ import socket
 import ipaddress
 from datetime import date
 import v5
+import cnb_ops
+import cnb_docs
+import io
+import zipfile
+import time
+from collections import deque
 from sport_rules import SPORT_RULES, normalized, validate_result, standings
 from resultado_editor import editor_get, editor_post, editor_init
 from ranking_jogadores import ranking_jogadores
@@ -127,6 +133,7 @@ def init_db():
     if is_postgres():
         with conn() as c:
             init_postgres(c)
+            cnb_ops.init(c,True)
         return
     # Copia o primeiro banco legado localizado: nunca substitui dados existentes.
     if not DB.exists():
@@ -152,6 +159,7 @@ def init_db():
         c.execute('CREATE TABLE IF NOT EXISTS site_config (chave TEXT PRIMARY KEY, valor TEXT NOT NULL)')
         c.execute("CREATE TABLE IF NOT EXISTS registros (id INTEGER PRIMARY KEY, campeonato_id INTEGER NOT NULL, modulo TEXT NOT NULL, nome TEXT NOT NULL, detalhes TEXT DEFAULT '', extra TEXT DEFAULT '{}')")
         editor_init(c)
+        cnb_ops.init(c)
 
 
 
@@ -259,8 +267,24 @@ def organizar_grupos(c, d):
     return dict(ok=True, nomes=labels, partidas=count)
 
 
+_public_rate_lock=threading.Lock()
+_public_rate={}
+def public_rate(ip,cid):
+    now=time.monotonic()
+    key=(ip,str(cid)[:30])
+    with _public_rate_lock:
+        expired=[k for k,v in _public_rate.items() if not v or v[-1]<now-60]
+        for k in expired:_public_rate.pop(k,None)
+        if key not in _public_rate and len(_public_rate)>=2000:return False
+        q=_public_rate.setdefault(key,deque())
+        while q and q[0]<now-60:q.popleft()
+        if len(q)>=60:return False
+        q.append(now)
+        return True
+
 class Handler(BaseHTTPRequestHandler):
     def authenticated(self):
+        self.role = 'owner'
         if not cloud_mode():
             return True
         header = self.headers.get('Authorization', '')
@@ -274,6 +298,13 @@ class Handler(BaseHTTPRequestHandler):
         if (hmac.compare_digest(supplied_user.encode('utf-8'), os.environ.get('CNB_ADMIN_USER', '').encode('utf-8')) and
             hmac.compare_digest(supplied_password.encode('utf-8'), os.environ.get('CNB_ADMIN_PASSWORD', '').encode('utf-8'))):
             return True
+        if supplied_user and supplied_password:
+            # Individual CNB users. No account password is stored or exposed in plaintext.
+            with conn() as c:
+                account=cnb_ops.role(c,supplied_user,supplied_password)
+            if account:
+                self.role=account
+                return True
         self.send_response(401)
         self.send_header('WWW-Authenticate', 'Basic realm="CNBTV Campeonatos"')
         self.send_header('Cache-Control', 'no-store')
@@ -298,6 +329,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Length',str(len(data)))
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Referrer-Policy','no-referrer')
         if filename:self.send_header('Content-Disposition','attachment; filename="'+filename+'"')
         self.end_headers();self.wfile.write(data)
     def serve_file(self, file, mime):
@@ -310,15 +342,39 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local_only(): return jsonreply(self, {'erro':'Acesso permitido somente na rede local'},403)
         u=urlparse(self.path); p=u.path; q=parse_qs(u.query)
         if p == '/health':
-            return jsonreply(self, {'ok': True, 'servico': 'CNBTV Campeonatos', 'versao':'5.0'})
-        if p == '/assets/v5.css':
-            return self.serve_file(ASSETS/'v5.css','text/css; charset=utf-8')
+            return jsonreply(self, {'ok': True, 'servico': 'CNBTV Campeonatos', 'versao':'5.1'})
+        if p in ('/assets/v5.css','/assets/ops.css','/assets/docs.css','/assets/ops.js'):
+            return self.serve_file(ROOT/p.lstrip('/'),mimetypes.guess_type(p)[0] or 'application/octet-stream')
+        if p == '/inscricao':
+            try:
+                with conn() as c:
+                    body=cnb_ops.reg_page(c,int(q.get('cid',['0'])[0]),q.get('token',[''])[0],visual_config(c))
+                return self.send_bytes(body.encode('utf-8'),'text/html; charset=utf-8')
+            except (ValueError,KeyError,TypeError):return self.send_bytes(b'Inscricoes indisponiveis','text/plain; charset=utf-8',404)
+
         if p in ('/', '/publico'):
             try:
                 with conn() as c:
                     code, body = v5.public_page(c,q,visual_config(c))
                 return self.send_bytes(body.encode('utf-8'),'text/html; charset=utf-8',code)
             except (ValueError,TypeError):return jsonreply(self,{'erro':'Campeonato inválido'},400)
+        if p=='/publico/material':
+            try:
+                with conn() as c:
+                    cid=int(q.get('cid',['0'])[0]);rid=int(q.get('id',['0'])[0])
+                    if not v5.championship(c,cid,True):raise ValueError('Material indisponível')
+                    r=cnb_ops.one(c,cid,'ops_conteudo',rid);x=r['extra'];name=x.get('arquivo','')
+                    if not x.get('publicado') or not re.fullmatch(r'[a-f0-9]{32}\.(?:png|jpg|webp|pdf)',name):raise ValueError('Material indisponível')
+                    if is_postgres():
+                        row=c.execute('SELECT mime,conteudo FROM arquivos_upload WHERE nome=?',(name,)).fetchone()
+                        if not row:raise ValueError('Material indisponível')
+                        blob=bytes(row['conteudo']);mime=row['mime']
+                    else:
+                        file=UPLOADS/name
+                        if not file.is_file():raise ValueError('Material indisponível')
+                        blob=file.read_bytes();mime=mimetypes.guess_type(name)[0]
+                return self.send_bytes(blob,mime,filename='CNBTV-documento.pdf' if name.endswith('.pdf') else None)
+            except (ValueError,KeyError,TypeError):return jsonreply(self,{'erro':'Material indisponível'},404)
         if p == '/publico/logo':
             # O único upload exposto é a marca global escolhida pelo administrador.
             with conn() as c:
@@ -333,7 +389,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.serve_file(UPLOADS/name,mimetypes.guess_type(name)[0] or 'application/octet-stream')
         if not self.authenticated(): return
         if p == '/admin': return self.serve_file(ROOT/'index.html','text/html; charset=utf-8')
-        if p in ['/assets/app.css','/assets/future.css','/assets/app.js','/assets/sport_rules.js','/assets/sport_rules.css','/assets/hud_v34.css','/assets/resultado_v38.css','/assets/resultado_v38.js','/assets/capa_referencia.jpg','/assets/logo_referencia.png']:
+        if p in ['/assets/app.css','/assets/future.css','/assets/app.js','/assets/sport_rules.js','/assets/sport_rules.css','/assets/hud_v34.css','/assets/resultado_v38.css','/assets/resultado_v38.js','/assets/capa_referencia.jpg','/assets/logo_referencia.png','/assets/cnb_admin.css']:
             return self.serve_file(ROOT/p.lstrip('/'), mimetypes.guess_type(p)[0] or 'application/octet-stream')
         if p.startswith('/uploads/') and re.fullmatch(r'/uploads/[a-f0-9]{32}\.(?:png|jpg|webp)',p):
             if is_postgres():
@@ -351,7 +407,42 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(binary)
                 return
             return self.serve_file(UPLOADS/Path(p).name,mimetypes.guess_type(p)[0] or 'application/octet-stream')
+        if p=='/api/central/backup':
+            if self.role!='owner':return jsonreply(self,{'erro':'Acesso restrito'},403)
+            if is_postgres():return jsonreply(self,{'erro':'Use backups do Supabase'},400)
+            try:
+                import tempfile
+                with tempfile.TemporaryDirectory() as temp:
+                    dest=Path(temp)/'cnb_campeonatos.db'
+                    with sqlite3.connect(DB) as source, sqlite3.connect(dest) as target:source.backup(target)
+                    output=io.BytesIO()
+                    with zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as z:
+                        z.write(dest,'cnb_campeonatos.db')
+                        for img in UPLOADS.iterdir():
+                            if img.is_file() and re.fullmatch(r'[a-f0-9]{32}\.(?:png|jpg|webp|pdf)',img.name):z.write(img,'uploads/'+img.name)
+                    return self.send_bytes(output.getvalue(),'application/zip',filename='CNBTV-backup-'+date.today().isoformat()+'.zip')
+            except OSError:return jsonreply(self,{'erro':'Não foi possível criar backup'},500)
         with conn() as c:
+            if p in ('/central','/documentos','/api/central/documento','/api/central/snapshot','/api/central/arte'):
+                try:
+                    cid=int(q.get('cid',['0'])[0]);pid=int(q.get('id',['0'])[0]);kind=q.get('tipo',[''])[0];visual=visual_config(c)
+                    if p=='/central':return self.send_bytes(cnb_ops.admin_page(c,q,visual,self.role).encode('utf-8'),'text/html; charset=utf-8')
+                    if p=='/documentos':return self.send_bytes(cnb_docs.html_doc(c,cid,kind,pid,visual).encode('utf-8'),'text/html; charset=utf-8')
+                    if p=='/api/central/snapshot':
+                        return self.send_bytes(cnb_ops.js(cnb_ops.snapshot(c,cid)).encode('utf-8'),'application/json; charset=utf-8',filename='CNBTV-campeonato.json')
+                    def load_image(url):
+                        if not isinstance(url,str) or not re.fullmatch(r'/uploads/[a-f0-9]{32}\.(?:png|jpg|webp)',url):return None
+                        name=Path(url).name
+                        if is_postgres():
+                            row=c.execute('SELECT conteudo FROM arquivos_upload WHERE nome=?',(name,)).fetchone()
+                            return bytes(row['conteudo']) if row else None
+                        path=UPLOADS/name
+                        return path.read_bytes() if path.is_file() and path.stat().st_size<=3000000 else None
+                    if p=='/api/central/arte':
+                        return self.send_bytes(cnb_docs.result_art(c,cid,pid,visual,load_image),'image/png',filename='CNBTV-resultado-'+str(pid)+'.png')
+                    return self.send_bytes(cnb_docs.pdf_doc(c,cid,kind,pid,visual,load_image),'application/pdf',filename='CNBTV-'+kind+'.pdf')
+                except PermissionError:return jsonreply(self,{'erro':'Acesso restrito'},403)
+                except (ValueError,KeyError,TypeError) as e:return jsonreply(self,{'erro':str(e)},400)
             if p=='/api/exportar':
                 try:
                     cid=int(q.get('cid',['0'])[0]); kind=q.get('tipo',[''])[0]; fmt=q.get('formato',['pdf'])[0]
@@ -421,7 +512,12 @@ class Handler(BaseHTTPRequestHandler):
         return jsonreply(self,{'erro':'Rota não encontrada'},404)
     def do_POST(self):
         if not self.local_only(): return jsonreply(self, {'erro':'Acesso permitido somente na rede local'},403)
-        if not self.authenticated(): return
+        p=urlparse(self.path).path
+        public=p=='/api/publico/acao'
+        if not public:
+            if not self.authenticated():return
+            if self.role=='consulta':return jsonreply(self,{'erro':'Perfil de consulta, somente leitura'},403)
+            if p=='/api/visual/salvar' and self.role!='owner':return jsonreply(self,{'erro':'Somente administrador principal'},403)
         # JSON obrigatório impede posts via formulários maliciosos de terceiros.
         if self.headers.get('Content-Type', '').split(';')[0].strip().lower() != 'application/json':
             return jsonreply(self, {'erro': 'Envie JSON (application/json)'}, 415)
@@ -431,7 +527,37 @@ class Handler(BaseHTTPRequestHandler):
         try:
             size=int(self.headers.get('Content-Length','0'))
             if not (0 < size <= 6000000):return jsonreply(self,{'erro':'Requisição muito grande'},413)
-            d=json.loads(self.rfile.read(size));p=urlparse(self.path).path
+            if public and size>16000:return jsonreply(self,{'erro':'Requisição muito grande'},413)
+            d=json.loads(self.rfile.read(size))
+            if not isinstance(d,dict):raise ValueError('Objeto JSON requerido')
+            if p in ('/api/publico/acao','/api/central/acao'):
+                if public and not public_rate(self.client_address[0],d.get('cid')):
+                    return jsonreply(self,{'erro':'Muitas solicitações. Aguarde um minuto.'},429)
+                try:
+                    with conn() as c:
+                        if not is_postgres():c.execute('BEGIN IMMEDIATE')
+                        elif str(d.get('cid','')).isdigit() and int(d['cid']):
+                            c.execute('SELECT id FROM campeonatos WHERE id=? FOR UPDATE',(int(d['cid']),)).fetchone()
+                        def store_file(uri,kind):
+                            if not isinstance(uri,str):raise ValueError('Arquivo inválido')
+                            mat=re.fullmatch(r'data:(image/png|image/jpeg|image/webp|application/pdf);base64,([A-Za-z0-9+/=]+)',uri)
+                            if not mat:raise ValueError('Envie PNG, JPG, WebP ou PDF')
+                            mime=mat.group(1);raw=base64.b64decode(mat.group(2),validate=True)
+                            if not 100<len(raw)<=3000000:raise ValueError('Arquivo acima do limite ou vazio')
+                            if mime=='application/pdf':
+                                if not raw.startswith(b'%PDF-') or kind!='Documento':raise ValueError('PDF deve ser publicado como Documento')
+                                ext='pdf'
+                            else:
+                                if kind=='Vídeo':raise ValueError('Use um link público para vídeo')
+                                if not ((mime=='image/png' and raw.startswith(b'\x89PNG\r\n\x1a\n')) or (mime=='image/jpeg' and raw.startswith(b'\xff\xd8')) or (mime=='image/webp' and raw.startswith(b'RIFF') and raw[8:12]==b'WEBP')):raise ValueError('Formato de imagem não confere')
+                                ext={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[mime]
+                            name=uuid.uuid4().hex+'.'+ext
+                            if is_postgres():c.execute('INSERT INTO arquivos_upload(nome,mime,conteudo) VALUES (?,?,?)',(name,mime,raw))
+                            else:(UPLOADS/name).write_bytes(raw)
+                            return name
+                        result=cnb_ops.public_action(c,d) if public else cnb_ops.action(c,d,self.role,os.environ.get('CNB_ADMIN_USER','admin'),store_file)
+                        return committed_reply(self,c,result)
+                except PermissionError:return jsonreply(self,{'erro':'Acesso restrito'},403)
             if p=='/api/imagem':
                 s=str(d.get('data',''))
                 mat=re.fullmatch(r'data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=\s]+)',s)
@@ -455,7 +581,12 @@ class Handler(BaseHTTPRequestHandler):
                 if p=='/api/grupos':
                     return committed_reply(self, c, organizar_grupos(c, d))
                 if p=='/api/partida/editor/acao':
-                    return committed_reply(self,c,editor_post(c,d))
+                    if not is_postgres():c.execute('BEGIN IMMEDIATE')
+                    else:c.execute('SELECT id FROM campeonatos WHERE id=? FOR UPDATE',(int(d['cid']),)).fetchone()
+                    result=editor_post(c,d)
+                    if d.get('acao') in ('status','gol','placar','cartao','apagar_evento','vincular_gol'):
+                        cnb_ops.advance_ready(c,int(d['cid']));cnb_ops.sync_discipline(c,int(d['cid']))
+                    return committed_reply(self,c,result)
                 if p=='/api/visual/salvar':
                     values=valid_visual(d)
                     c.execute("INSERT INTO site_config(chave,valor) VALUES('visual',?) ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor", (json.dumps(values,ensure_ascii=False),))
@@ -502,6 +633,18 @@ class Handler(BaseHTTPRequestHandler):
                             if extra_data.get(key):date.fromisoformat(extra_data[key])
                         if extra_data.get('inicio') and extra_data.get('fim') and extra_data['fim']<extra_data['inicio']:raise ValueError('Fim anterior ao início')
                     if mod=='partidas' and cid:
+                        if not is_postgres():c.execute('BEGIN IMMEDIATE')
+                        else:c.execute('SELECT id FROM campeonatos WHERE id=? FOR UPDATE',(cid,)).fetchone()
+                        if d.get('id'):
+                            old=c.execute("SELECT nome,extra FROM registros WHERE id=? AND campeonato_id=? AND modulo='partidas'",(int(d['id']),cid)).fetchone()
+                            if old:
+                                previous=json.loads(old['extra'] or '{}')
+                                if previous.get('chave_cnb'):
+                                    if old['nome']!=nome or previous.get('adversario')!=extra_data.get('adversario'):
+                                        raise ValueError('Use a Central CNB para atualizar classificados do chaveamento')
+                                    extra_data['chave_cnb']=previous['chave_cnb']
+                                if (previous.get('gols1'),previous.get('gols2'),previous.get('status'))!=(extra_data.get('gols1'),extra_data.get('gols2'),extra_data.get('status')):
+                                    extra_data.pop('vencedor_desempate',None);extra_data.pop('criterio_desempate',None)
                         row=c.execute('SELECT dados FROM campeonatos WHERE id=?',(cid,)).fetchone()
                         cfg=json.loads(row['dados'])
                         rules=normalized(cfg.get('modalidade','futebol'),cfg.get('regras_esporte'))
@@ -533,8 +676,19 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         rid=c.execute('INSERT INTO registros(campeonato_id,modulo,nome,detalhes,extra) VALUES (?,?,?,?,?)',
                                       (cid,mod,nome,detalhes,extra)).lastrowid
+                    if mod=='partidas' and cid:
+                        cnb_ops.advance_ready(c,cid);cnb_ops.sync_discipline(c,cid)
                     return committed_reply(self,c,{'ok':True,'id':rid})
                 if p=='/api/registro/excluir':
+                    cid=int(d['cid']);rid=int(d['id']);mod=str(d['mod'])
+                    if mod=='partidas' and any(rid in (x['extra'].get('partida_id'),x['extra'].get('a_origem'),x['extra'].get('b_origem')) for x in cnb_ops.read(c,cid,'chave')):
+                        raise ValueError('Partida vinculada ao chaveamento. Preserve a trilha de resultados.')
+                    if mod=='equipes':
+                        team=cnb_ops.one(c,cid,'equipes',rid)['nome']
+                        if any(team in (g['nome'],g['extra'].get('adversario')) for g in v5.records(c,cid,'partidas')) or any(a['extra'].get('equipe')==team for a in v5.records(c,cid,'jogadores')):
+                            raise ValueError('Equipe vinculada a partidas ou atletas')
+                    if mod=='jogadores' and any(str(r['extra'].get('jogador_id'))==str(rid) for r in v5.records(c,cid,'suspensoes')):
+                        raise ValueError('Atleta com histórico disciplinar; preserve os registros')
                     c.execute('DELETE FROM registros WHERE id=? AND campeonato_id=? AND modulo=?',
                               (int(d['id']),int(d['cid']),str(d['mod'])))
                     return committed_reply(self,c,{'ok':True})
@@ -551,18 +705,18 @@ def main():
     # Não troca nem apaga o banco permanente original.
     if not is_postgres() and DB.is_file():
         BACKUPS.mkdir(parents=True,exist_ok=True)
-        antes=BACKUPS/'ANTES_DA_V5_0.db'
+        antes=BACKUPS/'ANTES_DA_V5_1.db'
         if not antes.exists():
             with sqlite3.connect(DB) as origem, sqlite3.connect(antes) as destino:
                 origem.backup(destino)
-            print('Backup de segurança antes da V5.0:',antes)
+            print('Backup de segurança antes da V5.1:',antes)
     init_db()
     backup_db()
     try: server=ThreadingHTTPServer((HOST,PORT),Handler)
     except OSError:
         print(f'Porta {PORT} ocupada. Feche outro programa nessa porta.'); return
     url=f'http://127.0.0.1:{PORT}'
-    print('\nCNBTV CAMPEONATOS V5.0 — SUPABASE / GITHUB / RENDER / IDLE')
+    print('\nCNBTV CAMPEONATOS V5.1 — SUPABASE / GITHUB / RENDER / IDLE')
     print('No computador:', url)
     addresses=[]
     if cloud_mode():
