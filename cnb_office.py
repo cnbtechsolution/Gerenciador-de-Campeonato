@@ -4,42 +4,97 @@ import io
 from cnb_docs import data, players, meta, officials, complement, score, good_photo
 from v5 import records
 
-NAVY='102542'
-BLUE='19476D'
-RED='BF2443'
-INK='152C46'
+NAVY='344454'
+BLUE='415667'
+RED='647787'
+INK='202B34'
 MUTED='51677D'
-PALE='E9F1F8'
+PALE='EFF2F4'
 WHITE='FFFFFF'
 
 def val(v):
     return '' if v is None else str(v)
 
+# These forms are issued by each competition/team, not by the software vendor.
+CHRONO_FIELDS=[
+    ('entrada_a_1','Entrada mandante — 1º período','time'),('atraso_a_1','Atraso mandante — 1º período','text'),
+    ('entrada_b_1','Entrada visitante — 1º período','time'),('atraso_b_1','Atraso visitante — 1º período','text'),
+    ('atraso_inicio_1','Atraso início — 1º período','text'),('termino_1','Término 1º período','time'),('acrescimo_1','Acréscimos 1º período','text'),
+    ('entrada_a_2','Entrada mandante — 2º período','time'),('atraso_a_2','Atraso mandante — 2º período','text'),
+    ('entrada_b_2','Entrada visitante — 2º período','time'),('atraso_b_2','Atraso visitante — 2º período','text'),
+    ('atraso_inicio_2','Atraso início — 2º período','text'),('acrescimo_2','Acréscimos 2º período','text')]
+import re
+def color(s,default):
+    return s.upper().lstrip('#') if isinstance(s,str) and re.fullmatch(r'#[0-9a-fA-F]{6}',s) else default
+def contrast(hexcolor):
+    r,g,b=(int(hexcolor[i:i+2],16) for i in (0,2,4))
+    return '17212A' if (299*r+587*g+114*b)/1000>155 else 'FFFFFF'
+def date_br(v):
+    from datetime import date
+    try:return date.fromisoformat(v).strftime('%d/%m/%Y')
+    except (TypeError,ValueError):return val(v)
+def team_style(extra):
+    return dict(primary=color(extra.get('cor_primaria'),'344454'), secondary=color(extra.get('cor_secundaria'),'AEBBC5'),escudo=extra.get('escudo',''))
+def period(e):
+    p=e.get('periodo')
+    if p is None:return ''
+    return {0:'1º',1:'2º',2:'Intervalo',3:'Prorrogação',4:'Pênaltis'}.get(p,val(p))
 def model(c,cid,kind,pid):
+    teams={r['nome']:r['extra'] for r in records(c,cid,'equipes')}
     if kind=='sumula':
         cfg,g,info=data(c,cid,pid); x=g['extra']; comp,notes=complement(x)
-        teams={r['nome']:r['extra'] for r in records(c,cid,'equipes')}
-        return dict(title=cfg.get('titulo',''), match=str(pid), a=g['nome'], b=x.get('adversario',''), score=score(g),
-            metadata=meta(cfg,g), rosters=[(team,teams.get(team,{}).get('tecnico',''),[[r['numero'],r['nome'],r['situacao'],r['gols'],r['amarelos'],r['vermelhos']] for r in rows]) for team,rows in info['elencos'].items()],
-            officials=officials(x), events=[[e.get('minuto',''),e.get('tipo',''),e.get('equipe',''),e.get('jogador','')] for e in info['eventos']],
+        lookup={r['id']:r['numero'] for rows in info['elencos'].values() for r in rows}
+        def group_events():
+            groups={k:[] for k in ('gol','amarelo','vermelho','substituicao','outros')}
+            for e in info['eventos']:
+                k=e.get('tipo','');t=val(e.get('minuto'));p=period(e)
+                n=lookup.get(e.get('jogador_id'),'')
+                row=[t,p,n,e.get('jogador',''),e.get('equipe','')]
+                if k=='gol':groups[k].append(row[:3]+['Contra' if e.get('contra') else 'Normal']+row[3:])
+                elif k=='amarelo':
+                    groups[k].append(row)
+                    if e.get('segundo_amarelo'):groups['vermelho'].append(row[:3]+[val(row[3])+' (2º amarelo)',row[4]])
+                elif k=='vermelho':groups[k].append(row)
+                elif k=='substituicao':groups[k].append([t,p,e.get('equipe',''),e.get('numero_entra',''),e.get('entra',''),e.get('numero_sai',''),e.get('sai','')])
+                else:groups['outros'].append([t,p,k,e.get('equipe',''),e.get('jogador','')])
+            return groups
+        chronology=[
+          ('Entrada mandante',notes.get('entrada_a_1',''),notes.get('atraso_a_1',''),notes.get('entrada_a_2',''),notes.get('atraso_a_2','')),
+          ('Entrada visitante',notes.get('entrada_b_1',''),notes.get('atraso_b_1',''),notes.get('entrada_b_2',''),notes.get('atraso_b_2','')),
+          ('Início',comp[0],notes.get('atraso_inicio_1',''),comp[2],notes.get('atraso_inicio_2','')),
+          ('Término',notes.get('termino_1',''),notes.get('acrescimo_1',''),comp[3],notes.get('acrescimo_2',''))]
+        rosters=[(team,teams.get(team,{}).get('tecnico',''),[[r['numero'],r['nome'],r['situacao'],r['gols'],r['amarelos'],r['vermelhos'],''] for r in rows]) for team,rows in info['elencos'].items()]
+        staff=[]
+        for r in records(c,cid,'equipe_tecnica'):
+            ex=r['extra'];team=ex.get('equipe','')
+            if team in info['elencos']:staff.append([team,ex.get('funcao',''),r['nome']])
+        return dict(title=cfg.get('titulo',''),logo=cfg.get('logo',''),match=str(pid),a=g['nome'],b=x.get('adversario',''),score=score(g),
+            metadata=meta(cfg,g),rosters=rosters,team_styles={t:team_style(teams.get(t,{})) for t in info['elencos']},
+            officials=officials(x),chronology=chronology,groups=group_events(),staff=staff,
             complement=list(zip(['Início real','Intervalo / parcial','Reinício','Final real','Prorrogação / pênaltis'],comp))+[('Faltas A',notes.get('faltas_a','')),('Faltas B',notes.get('faltas_b','')),('Observações',notes.get('observacoes',''))])
     if kind=='carteirinhas':
         cfg,rows=players(c,cid,pid)
-        return dict(title=cfg.get('titulo',''), cards=[dict(nome=r['nome'],equipe=r['extra'].get('equipe',''),camisa=r['extra'].get('camisa',''),posicao=r['extra'].get('posicao',''),categoria=cfg.get('categoria',''),modalidade=cfg.get('modalidade',''),validade=cfg.get('termino') or 'Até o fim da competição',ident=f'{cid}-{r["id"]}',foto=r['extra'].get('foto','')) for r in rows])
+        return dict(title=cfg.get('titulo',''),logo=cfg.get('logo',''),cards=[dict(nome=r['nome'],equipe=r['extra'].get('equipe',''),camisa=r['extra'].get('camisa',''),posicao=r['extra'].get('posicao',''),categoria=cfg.get('categoria',''),modalidade=cfg.get('modalidade',''),validade=date_br(cfg.get('termino') or 'Até o fim da competição'),ident=f'{cid}-{r["id"]}',foto=r['extra'].get('foto',''),nascimento=date_br(r['extra'].get('nascimento','')),**team_style(teams.get(r['extra'].get('equipe',''),{}))) for r in rows])
     raise ValueError('Documento desconhecido')
-
-ROSTER=['Nº','Atleta','Situação','G','CA','CV']
-EVENTS=['Minuto','Ocorrência','Equipe','Atleta']
-CARDS=['ID CNB','Atleta','Equipe','Camisa','Posição','Categoria','Modalidade','Competição','Validade']
-
+ROSTER=['Nº','Atleta','Situação','G','CA','CV','Assinatura']
+CHRONO=['Cronologia','1º período: hora','Atraso/acréscimo','2º período: hora','Atraso/acréscimo']
+EVENT_GROUPS=[
+ ('gol','Gols',['Tempo','Período','Nº','Tipo','Atleta','Equipe']),
+ ('amarelo','Cartões amarelos',['Tempo','Período','Nº','Atleta','Equipe']),
+ ('vermelho','Cartões vermelhos',['Tempo','Período','Nº','Atleta','Equipe']),
+ ('substituicao','Substituições',['Tempo','Período','Equipe','Nº','Entrou','Nº','Saiu']),
+ ('outros','Outras ocorrências',['Tempo','Período','Tipo','Equipe','Atleta'])]
+CARDS=['Registro','Atleta','Equipe','Nascimento','Camisa','Posição','Categoria','Modalidade','Competição','Validade']
 def sections(m,kind):
     if kind=='sumula':
         yield 'Partida',['Campo','Informação'],m['metadata']+[('Equipe A',m['a']),('Equipe B',m['b']),('Placar',m['score'])]+m['complement']
-        yield 'Elencos',['Equipe','Técnico']+ROSTER,[[team,coach]+r for team,coach,rows in m['rosters'] for r in (rows or [['']*6])]
-        yield 'Ocorrências',EVENTS,m['events']
+        yield 'Cronologia',CHRONO,m['chronology']
+        yield 'Elencos',['Equipe','Técnico']+ROSTER,[[team,coach]+r for team,coach,rows in m['rosters'] for r in (rows or [['']*7])]
+        yield 'Equipe técnica',['Equipe','Função','Nome'],[[t,'Técnico',coach] for t,coach,_ in m['rosters']]+m['staff']
+        for k,title,headers in EVENT_GROUPS:yield title,headers,m['groups'][k]
         yield 'Arbitragem',['Função','Responsável'],m['officials']
     else:
-        yield 'Carteirinhas',CARDS,[[r['ident'],r['nome'],r['equipe'],r['camisa'],r['posicao'],r['categoria'],r['modalidade'],m['title'],r['validade']] for r in m['cards']]
+        yield 'Carteirinhas',CARDS,[[r['ident'],r['nome'],r['equipe'],r['nascimento'],r['camisa'],r['posicao'],r['categoria'],r['modalidade'],m['title'],r['validade']] for r in m['cards']]
 
 def csv_doc(m,kind):
     s=io.StringIO();w=csv.writer(s,delimiter=';')
@@ -60,7 +115,7 @@ def xlsx_doc(m,kind):
     wb=Workbook();wb.remove(wb.active)
     for title,heads,rows in sections(m,kind):
         ws=wb.create_sheet(title);ws.sheet_view.showGridLines=False
-        ws.append(['CNB TV | '+title.upper()]);ws.merge_cells(start_row=1,start_column=1,end_row=1,end_column=len(heads))
+        ws.append([m['title']+' | '+title.upper()]);ws.merge_cells(start_row=1,start_column=1,end_row=1,end_column=len(heads))
         ws.append(heads);ws.row_dimensions[1].height=28;ws.row_dimensions[2].height=23
         for row in rows:
             ws.append([v if isinstance(v,(int,float)) and not isinstance(v,bool) else val(v) for v in row])
@@ -90,13 +145,13 @@ def docx_doc(m,kind,visual,load_image):
         from docx.oxml.ns import qn
     except ImportError as e:raise ValueError('Instale as dependências para exportar Word.') from e
     d=Document();s=d.sections[0];land=kind=='sumula'
-    s.page_width=Mm(297 if land else 210);s.page_height=Mm(210 if land else 297)
+    s.page_width=Mm(210);s.page_height=Mm(297)
     s.top_margin=Mm(9 if land else 12);s.bottom_margin=Mm(10);s.left_margin=s.right_margin=Mm(11)
     normal=d.styles['Normal'];normal.font.name='Calibri';normal.font.size=Pt(9);normal.font.color.rgb=RGBColor.from_string(INK)
     normal.paragraph_format.space_after=Pt(1);normal.paragraph_format.space_before=Pt(0)
     normal.paragraph_format.line_spacing=1.02
-    d.core_properties.title='CNB TV — '+('Súmula de partida' if land else 'Carteirinhas de atletas')
-    d.core_properties.author='CNB TV'
+    d.core_properties.title=m['title']+' — '+('Súmula de partida' if land else 'Carteirinhas de atletas')
+    d.core_properties.author=m['title']
     def shade(cell,color):
         tcPr=cell._tc.get_or_add_tcPr();sh=OxmlElement('w:shd');sh.set(qn('w:fill'),color);tcPr.append(sh)
     def put(p,t,size=9,bold=False,color=INK,center=False):
@@ -129,91 +184,94 @@ def docx_doc(m,kind,visual,load_image):
             except Exception:pass
         return False
     def banner(title,sub):
-        t=table(d,[39,236]);a,b=t.rows[0].cells;shade(a,NAVY);shade(b,BLUE)
+        t=table(d,[25,163]);a,b=t.rows[0].cells;shade(a,PALE);shade(b,NAVY)
         p=a.paragraphs[0];p.alignment=WD_ALIGN_PARAGRAPH.CENTER
-        if not image(p,visual.get('logo',''),32,13):put(p,'CNB TV',size=18,bold=True,color=WHITE)
-        put(b.paragraphs[0],title,size=21,bold=True,color=WHITE)
-        put(b.add_paragraph(),sub,size=9,color=WHITE)
-        bar=table(d,[275]);shade(bar.cell(0,0),RED);trim(bar.cell(0,0));spacer()
-    def grid(parent,widths,heads,rows,minimum=0):
+        if not image(p,m.get('logo',''),19,15):put(p,'JOGO '+m.get('match',''),8,True,MUTED,True)
+        put(b.paragraphs[0],title,size=17,bold=True,color=WHITE)
+        put(b.add_paragraph(),sub,size=9,color=WHITE);spacer(after=4)
+    def grid(parent,widths,heads,rows,minimum=0,ht=5.8):
         rows=list(rows)+[['']*len(heads) for _ in range(max(0,minimum-len(rows)))]
         t=table(parent,widths,1+len(rows));t.style='Table Grid'
+        th=OxmlElement('w:tblHeader');t.rows[0]._tr.get_or_add_trPr().append(th)
         for i,row in enumerate([heads]+rows):
-            t.rows[i].height=Mm(6.8 if len(heads)==6 else 6.3)
-            t.rows[i].height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST
+            t.rows[i].height=Mm(ht);t.rows[i].height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST
             for j,v in enumerate(row):
                 cell=t.cell(i,j);shade(cell,NAVY if i==0 else PALE if i%2 else WHITE)
-                celltext(cell,v,size=8 if i==0 else 9,bold=i==0,color=WHITE if i==0 else INK,center=(len(heads)==6 and j!=1))
+                celltext(cell,v,size=7.5 if i==0 else 8,bold=i==0,color=WHITE if i==0 else INK)
         return t
-    def label(parent,t): 
-        p=parent.add_paragraph();p.paragraph_format.space_before=Pt(4);put(p,t,11,True,BLUE)
+    def label(parent,t):
+        p=parent.add_paragraph();p.paragraph_format.space_before=Pt(5);put(p,t,11,True,BLUE)
+        p.paragraph_format.keep_with_next=True
     def signatures():
-        spacer(after=24);t=table(d,[68.75]*4)
+        spacer(after=44);t=table(d,[47]*4)
         for cell,label_ in zip(t.rows[0].cells,['Árbitro responsável','Representante A','Representante B','Mesário']):
-            celltext(cell,'____________________________',size=9,center=True);put(cell.add_paragraph(),label_,size=8,color=MUTED,center=True)
+            celltext(cell,'____________________',size=8,center=True);put(cell.add_paragraph(),label_,size=7,color=MUTED,center=True)
     if land:
-        rosters=m['rosters'];maxrows=max([len(r) for _,_,r in rosters] or [0]);batches=max(1,(maxrows+11)//12)
+        rosters=m['rosters'];maxrows=max([len(r) for _,_,r in rosters] or [0]);batches=max(1,(maxrows+15)//16)
         for n in range(batches):
             if n:d.add_page_break()
-            banner('SÚMULA DE PARTIDA',m['title']+'  |  Jogo '+m['match']+('  |  Continuação' if n else ''))
-            t=table(d,[68.75]*4,2)
+            banner('SÚMULA DE PARTIDA',m['title']+' | Jogo '+m['match']+(' | Continuação' if n else ''))
+            t=table(d,[94]*2,4)
             for i,(k,v) in enumerate(m['metadata']):
-                cell=t.cell(i//4,i%4);shade(cell,PALE);celltext(cell,k.upper(),size=7,bold=True,color=MUTED);put(cell.add_paragraph(),v or '—',size=10,bold=True)
-            spacer();t=table(d,[108,59,108])
-            for cell,v,color in zip(t.rows[0].cells,[m['a'],m['score'],m['b']],[BLUE,RED,BLUE]):
-                shade(cell,color);celltext(cell,v,size=17,bold=True,color=WHITE,center=True)
-            spacer();outer=table(d,[137.5,137.5])
+                cell=t.cell(i//2,i%2);shade(cell,PALE);celltext(cell,k.upper(),size=7,bold=True,color=MUTED);put(cell.add_paragraph(),v or '—',size=9,bold=True)
+            spacer();t=table(d,[76,36,76])
+            for i,(cell,v) in enumerate(zip(t.rows[0].cells,[m['a'],m['score'],m['b']])):
+                style=m['team_styles'].get(v,{})
+                bg=style.get('primary',NAVY);shade(cell,bg)
+                pp=cell.paragraphs[0];pp.alignment=WD_ALIGN_PARAGRAPH.CENTER
+                if i!=1 and image(pp,style.get('escudo',''),9,9):put(pp,' ',7)
+                put(pp,v,12,True,contrast(bg),True)
+            if n==0:
+                label(d,'ARBITRAGEM E MESA')
+                grid(d,[62,126],['Função','Responsável'],m['officials'],ht=4.8)
+                label(d,'CRONOLOGIA DA PARTIDA')
+                grid(d,[42,31,41,31,43],CHRONO,m['chronology'],ht=5.4)
+                put(d.add_paragraph(),'Parcial: '+val(m['complement'][1][1])+'    |    Resultado final: '+m['score'],9,True)
+            label(d,'RELAÇÃO DE JOGADORES')
+            outer=table(d,[94,94])
             for i,(team,coach,rows) in enumerate(rosters[:2]):
-                cell=outer.cell(0,i);celltext(cell,team,size=12,bold=True,color=BLUE)
-                grid(cell,[10,65,24,10,10,10],ROSTER,rows[n*12:(n+1)*12],minimum=12 if n==0 else 0)
-                p=cell.paragraphs[-1];put(p,'Técnico: '+val(coach),size=9,bold=True)
-            spacer();put(d.add_paragraph(),'G: gols  |  CA: cartões amarelos  |  CV: cartões vermelhos',size=8,color=MUTED)
-        ev=m['events'];batches=[ev[i:i+10] for i in range(0,len(ev),10)] or [[]]
-        for idx,rows in enumerate(batches):
-            d.add_page_break();banner('ARBITRAGEM E OCORRÊNCIAS',m['title']+'  |  Jogo '+m['match'])
-            label(d,'Equipe de arbitragem e mesa')
-            t=table(d,[55]*5)
-            for cell,(k,v) in zip(t.rows[0].cells,m['officials']):
-                shade(cell,PALE);celltext(cell,k.upper(),size=7,bold=True,color=MUTED);put(cell.add_paragraph(),v or '________________',size=9)
-            label(d,'Histórico de ocorrências')
-            grid(d,[24,65,80,106],EVENTS,rows,minimum=8)
-            if idx==len(batches)-1:
-                label(d,'Horários, parciais e faltas')
-                t=table(d,[55]*5)
-                for cell,(k,v) in zip(t.rows[0].cells,m['complement'][:5]):
-                    shade(cell,PALE);celltext(cell,k,size=8,bold=True,color=MUTED);put(cell.add_paragraph(),v or '__________',size=9)
-                put(d.add_paragraph(),'FALTAS A: '+val(m['complement'][5][1])+'    |    FALTAS B: '+val(m['complement'][6][1]),size=9,bold=True)
-                label(d,'Observações do mesário')
-                obs=val(m['complement'][7][1]);put(d.add_paragraph(),obs or '________________________________________________________________________________________',size=9)
-                put(d.add_paragraph(),'________________________________________________________________________________________________________',size=8,color=MUTED)
-                signatures()
-        p=s.footer.paragraphs[0];put(p,'CNB TV  •  A TV que tem a sua cara!  |  Documento editável da organização',size=8,color=MUTED)
+                cell=outer.cell(0,i);celltext(cell,team,size=10,bold=True,color=INK)
+                # compact print roster, with blank space for each athlete signature
+                selected=rows[n*16:(n+1)*16]
+                grid(cell,[8,38,14,27],['Nº','Nome completo','Sit.','Assinatura'],[[r[0],r[1],r[2],r[6]] for r in selected],minimum=12 if n==0 else 0,ht=5.6)
+                put(cell.paragraphs[-1],'Técnico: '+val(coach),size=8,bold=True)
+        d.add_page_break();banner('REGISTRO DA PARTIDA',m['title']+' | Jogo '+m['match'])
+        label(d,'EQUIPE TÉCNICA')
+        grid(d,[61,35,92],['Equipe','Função','Nome'],[[t,'Técnico',coach] for t,coach,_ in rosters]+m['staff'],ht=5.4)
+        for k,title,heads in EVENT_GROUPS:
+            rows=m['groups'][k]
+            if k=='outros' and not rows:continue
+            label(d,title.upper())
+            widths={'gol':[19,17,12,23,68,49],'amarelo':[20,17,12,83,56],'vermelho':[20,17,12,83,56],'substituicao':[18,17,40,10,45,10,48],'outros':[20,17,34,45,72]}[k]
+            grid(d,widths,heads,rows,minimum=2,ht=5.4)
+        # preserve recorded totals even when direct score events are not attributed.
+        label(d,'RESUMO E OBSERVAÇÕES')
+        put(d.add_paragraph(),'Faltas A: '+val(m['complement'][5][1])+'  |  Faltas B: '+val(m['complement'][6][1])+'  |  Extra/pênaltis: '+val(m['complement'][4][1]),8,True)
+        put(d.add_paragraph(),val(m['complement'][7][1]) or '________________________________________________________________________________',9)
+        spacer(after=4);signatures()
     else:
         def make_card(parent,r):
-            # 85.6 mm total; native Word cells, physical card height approximately 54 mm.
             card=table(parent,[24,61.6],3);card.style='Table Grid'
-            h=card.cell(0,0).merge(card.cell(0,1));shade(h,NAVY);h.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER;p=h.paragraphs[0]
-            if not image(p,visual.get('logo',''),20,8):put(p,'CNB TV',13,True,WHITE)
-            put(p,'   |   CREDENCIAL DE ATLETA',8,True,WHITE)
-            photo,info=card.rows[1].cells;shade(photo,PALE)
-            p=photo.paragraphs[0];p.alignment=WD_ALIGN_PARAGRAPH.CENTER
-            if not image(p,r['foto'],19,28):put(p,'\nFOTO\n',10,True,MUTED)
-            put(info.paragraphs[0],m['title'],8,True,MUTED);put(info.add_paragraph(),r['nome'],12,True,INK)
-            put(info.add_paragraph(),r['equipe'],10,True,RED);put(info.add_paragraph(),(r['categoria'] or r['modalidade'])+'  |  Nº '+val(r['camisa']),8)
-            put(info.add_paragraph(),r['posicao'],8)
-            for k,hgt in enumerate((9,36,9)):
-                card.rows[k].height=Mm(hgt)
-                card.rows[k].height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST
+            h=card.cell(0,0).merge(card.cell(0,1));shade(h,r['primary']);h.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
+            p=h.paragraphs[0]
+            if image(p,r['escudo'],12,10):put(p,'  ',8)
+            put(p,r['equipe'] or 'Equipe não definida',12,True,contrast(r['primary']))
+            put(h.add_paragraph(),'CARTEIRA DE ATLETA',7,True,contrast(r['primary']))
+            photo,info=card.rows[1].cells;shade(photo,PALE);p=photo.paragraphs[0];p.alignment=WD_ALIGN_PARAGRAPH.CENTER
+            if not image(p,r['foto'],19,27):put(p,'FOTO',9,True,MUTED)
             photo.vertical_alignment=info.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
-            # red accent beneath the navy brand header
-            tcPr=h._tc.get_or_add_tcPr();border=OxmlElement('w:tcBorders');bottom=OxmlElement('w:bottom');bottom.set(qn('w:val'),'single');bottom.set(qn('w:sz'),'20');bottom.set(qn('w:color'),RED);border.append(bottom);tcPr.append(border)
-            f=card.cell(2,0).merge(card.cell(2,1));shade(f,BLUE)
-            celltext(f,'ID CNB '+r['ident']+'  |  Val.: '+val(r['validade']),size=7,bold=True,color=WHITE)
+            put(info.paragraphs[0],'NOME DO ATLETA',7,True,MUTED);put(info.add_paragraph(),r['nome'],11,True)
+            put(info.add_paragraph(),'Nasc.: '+val(r['nascimento'])+'  |  Nº '+val(r['camisa']),8)
+            put(info.add_paragraph(),(r['categoria'] or r['modalidade'])+'  |  '+val(r['posicao']),8)
+            put(info.add_paragraph(),m['title'],7,color=MUTED)
+            f=card.cell(2,0).merge(card.cell(2,1));shade(f,r['secondary']);celltext(f,'Registro '+r['ident']+'  |  Val.: '+val(r['validade']),size=7,bold=True,color=contrast(r['secondary']))
+            for k,hgt in enumerate((12,33,9)):
+                card.rows[k].height=Mm(hgt);card.rows[k].height_rule=WD_ROW_HEIGHT_RULE.AT_LEAST
             trim(parent)
         cards=m['cards']
         for start in range(0,max(1,len(cards)),8):
             if start:d.add_page_break()
-            put(d.add_paragraph(),'CNB TV  |  CARTEIRINHAS DE ATLETAS',18,True,BLUE);put(d.add_paragraph(),m['title'],10,color=MUTED);spacer()
+            put(d.add_paragraph(),m['title'],14,True,BLUE);put(d.add_paragraph(),'Carteirinhas de atletas',10,color=MUTED);spacer()
             if not cards:put(d.add_paragraph(),'Nenhum atleta cadastrado.');break
             chunk=cards[start:start+8]
             for k in range(0,len(chunk),2):
@@ -222,7 +280,6 @@ def docx_doc(m,kind,visual,load_image):
                     p=t.cell(0,j).paragraphs[0];p.paragraph_format.line_spacing=Pt(1);put(p,' ',1)
                     make_card(t.cell(0,j),r)
                 spacer(after=3)
-        p=s.footer.paragraphs[0];put(p,'CNB TV  •  Credenciais esportivas  |  Impressão em tamanho real (100%)',size=8,color=MUTED)
     b=io.BytesIO();d.save(b);return b.getvalue()
 
 def export(c,cid,kind,pid,fmt,visual,load_image):
