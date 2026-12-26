@@ -1,4 +1,4 @@
-"""CNBTV CAMPEONATOS V4.2 — IDLE/SQLite ou Render/Supabase PostgreSQL."""
+"""CNBTV CAMPEONATOS V5.0 — IDLE/SQLite ou Render/Supabase PostgreSQL."""
 import base64
 import json
 import mimetypes
@@ -14,6 +14,7 @@ import webbrowser
 import socket
 import ipaddress
 from datetime import date
+import v5
 from sport_rules import SPORT_RULES, normalized, validate_result, standings
 from resultado_editor import editor_get, editor_post, editor_init
 from ranking_jogadores import ranking_jogadores
@@ -27,7 +28,7 @@ ROOT = Path(__file__).resolve().parent
 DATA_DIR = Path.home() / 'CNBTV_Campeonatos' / 'dados'
 if not is_postgres(): DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB = DATA_DIR / 'cnb_campeonatos.db'
-HOST, PORT = '0.0.0.0', int(os.environ.get('PORT', '8765'))
+HOST, PORT = ('0.0.0.0' if os.environ.get('RENDER') or os.environ.get('CNB_ONLINE')=='1' or is_postgres() else '127.0.0.1'), int(os.environ.get('PORT', '8765'))
 ASSETS = ROOT / 'assets'
 UPLOADS = DATA_DIR / 'uploads'
 if not is_postgres(): UPLOADS.mkdir(parents=True, exist_ok=True)
@@ -45,7 +46,7 @@ MODULES = {
  'partidas':'Partidas','classificacao':'Classificação','relatorio_ranking':'Ranking de jogadores',
  'html':'HTML de incorporação','api':'API JSON','mensagens':'Mensagens','equipe_tecnica':'Equipe Técnica',
  'formulario_equipes':'Formulário das equipes','formulario_jogadores':'Formulário dos jogadores',
- 'midias':'Fotos, vídeos e notícias','votacoes':'Rankings e votações', 'classificacao_geral':'Classificação geral'
+ 'suspensoes':'Suspensões manuais','midias':'Fotos, vídeos e notícias','votacoes':'Rankings e votações', 'classificacao_geral':'Classificação geral'
 }
 
 # Modalidades disponíveis para campeonatos únicos. Identificadores estáveis para os dados.
@@ -60,7 +61,7 @@ DEFAULT = {
  'modalidade':'futebol','tipo_competicao':'unico','regras_esporte':{},
  'titulo':'Campeonato municipal de Barcarena-Cidade- 2026','subtitulo':'Distrital Cidade',
  'descricao':'','inicio':'2026-06-28','termino':'2026-09-27','logo':'','capa':'',
- 'privado':True,'status':'Em preparação','midias':False,'comentarios':True,
+ 'categoria':'','privado':True,'status':'Em preparação','midias':False,'comentarios':True,
  'tipo_local':'presencial','pontos_vitoria':'3','pontos_empate':'1','pontos_derrota':'0',
  'vermelho':'1 vermelho','amarelo':'Não','azul':'Não','tempo_suspensao':'Definir manualmente',
  'somar_cartoes':'Somar cartões de todas as fases','contagem_jogos':'Jogadores titulares e reservas',
@@ -70,7 +71,7 @@ DEFAULT = {
 # Preferências globais da identidade visual: isoladas das tabelas da V1/V2.
 VISUAL_DEFAULT = {
     'preset':'hud', 'nome':'CNBTV Campeonatos', 'slogan':'A TV que tem a sua cara!',
-    'logo':'', 'fundo':'', 'primary':'#112e57', 'accent':'#37daf5',
+    'logo':'', 'fundo':'', 'primary':'#112e57', 'accent':'#e8324c',
     'surface':'#eef4fc', 'glass':82, 'radius':22, 'glow':True,
     'ambient':True, 'typography':'moderna'
 }
@@ -126,9 +127,6 @@ def init_db():
     if is_postgres():
         with conn() as c:
             init_postgres(c)
-            if not c.execute('SELECT 1 FROM campeonatos LIMIT 1').fetchone():
-                c.execute('INSERT INTO campeonatos (dados) VALUES (?)',
-                          (json.dumps(DEFAULT, ensure_ascii=False),))
         return
     # Copia o primeiro banco legado localizado: nunca substitui dados existentes.
     if not DB.exists():
@@ -154,8 +152,7 @@ def init_db():
         c.execute('CREATE TABLE IF NOT EXISTS site_config (chave TEXT PRIMARY KEY, valor TEXT NOT NULL)')
         c.execute("CREATE TABLE IF NOT EXISTS registros (id INTEGER PRIMARY KEY, campeonato_id INTEGER NOT NULL, modulo TEXT NOT NULL, nome TEXT NOT NULL, detalhes TEXT DEFAULT '', extra TEXT DEFAULT '{}')")
         editor_init(c)
-        if not c.execute('SELECT 1 FROM campeonatos LIMIT 1').fetchone():
-            c.execute('INSERT INTO campeonatos (dados) VALUES (?)',(json.dumps(DEFAULT,ensure_ascii=False),))
+
 
 
 def backup_db():
@@ -274,8 +271,8 @@ class Handler(BaseHTTPRequestHandler):
                 supplied_user, supplied_password = raw.split(':', 1)
             except (ValueError, UnicodeError, binascii.Error):
                 pass
-        if (hmac.compare_digest(supplied_user, os.environ.get('CNB_ADMIN_USER', '')) and
-            hmac.compare_digest(supplied_password, os.environ.get('CNB_ADMIN_PASSWORD', ''))):
+        if (hmac.compare_digest(supplied_user.encode('utf-8'), os.environ.get('CNB_ADMIN_USER', '').encode('utf-8')) and
+            hmac.compare_digest(supplied_password.encode('utf-8'), os.environ.get('CNB_ADMIN_PASSWORD', '').encode('utf-8'))):
             return True
         self.send_response(401)
         self.send_header('WWW-Authenticate', 'Basic realm="CNBTV Campeonatos"')
@@ -295,6 +292,14 @@ class Handler(BaseHTTPRequestHandler):
             return False
 
     def log_message(self, *args): pass
+    def send_bytes(self,data,mime,code=200,filename=None):
+        self.send_response(code)
+        self.send_header('Content-Type',mime)
+        self.send_header('Content-Length',str(len(data)))
+        self.send_header('Cache-Control','no-store')
+        self.send_header('X-Content-Type-Options','nosniff')
+        if filename:self.send_header('Content-Disposition','attachment; filename="'+filename+'"')
+        self.end_headers();self.wfile.write(data)
     def serve_file(self, file, mime):
         if not file.is_file(): return jsonreply(self,{'erro':'Arquivo não encontrado'},404)
         data=file.read_bytes()
@@ -305,9 +310,29 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local_only(): return jsonreply(self, {'erro':'Acesso permitido somente na rede local'},403)
         u=urlparse(self.path); p=u.path; q=parse_qs(u.query)
         if p == '/health':
-            return jsonreply(self, {'ok': True, 'servico': 'CNBTV Campeonatos'})
+            return jsonreply(self, {'ok': True, 'servico': 'CNBTV Campeonatos', 'versao':'5.0'})
+        if p == '/assets/v5.css':
+            return self.serve_file(ASSETS/'v5.css','text/css; charset=utf-8')
+        if p in ('/', '/publico'):
+            try:
+                with conn() as c:
+                    code, body = v5.public_page(c,q,visual_config(c))
+                return self.send_bytes(body.encode('utf-8'),'text/html; charset=utf-8',code)
+            except (ValueError,TypeError):return jsonreply(self,{'erro':'Campeonato inválido'},400)
+        if p == '/publico/logo':
+            # O único upload exposto é a marca global escolhida pelo administrador.
+            with conn() as c:
+                logo=visual_config(c).get('logo','')
+                if not re.fullmatch(r'/uploads/[a-f0-9]{32}\.(?:png|jpg|webp)',logo):
+                    return jsonreply(self,{'erro':'Logo não configurada'},404)
+                name=Path(logo).name
+                if is_postgres():
+                    row=c.execute('SELECT mime,conteudo FROM arquivos_upload WHERE nome=?',(name,)).fetchone()
+                    if row:return self.send_bytes(bytes(row['conteudo']),row['mime'])
+                    return jsonreply(self,{'erro':'Logo não encontrada'},404)
+            return self.serve_file(UPLOADS/name,mimetypes.guess_type(name)[0] or 'application/octet-stream')
         if not self.authenticated(): return
-        if p in ('/', '/admin'): return self.serve_file(ROOT/'index.html','text/html; charset=utf-8')
+        if p == '/admin': return self.serve_file(ROOT/'index.html','text/html; charset=utf-8')
         if p in ['/assets/app.css','/assets/future.css','/assets/app.js','/assets/sport_rules.js','/assets/sport_rules.css','/assets/hud_v34.css','/assets/resultado_v38.css','/assets/resultado_v38.js','/assets/capa_referencia.jpg','/assets/logo_referencia.png']:
             return self.serve_file(ROOT/p.lstrip('/'), mimetypes.guess_type(p)[0] or 'application/octet-stream')
         if p.startswith('/uploads/') and re.fullmatch(r'/uploads/[a-f0-9]{32}\.(?:png|jpg|webp)',p):
@@ -327,6 +352,13 @@ class Handler(BaseHTTPRequestHandler):
                 return
             return self.serve_file(UPLOADS/Path(p).name,mimetypes.guess_type(p)[0] or 'application/octet-stream')
         with conn() as c:
+            if p=='/api/exportar':
+                try:
+                    cid=int(q.get('cid',['0'])[0]); kind=q.get('tipo',[''])[0]; fmt=q.get('formato',['pdf'])[0]
+                    pid=int(q.get('id',['0'])[0]) or None
+                    mime,data=v5.export(c,cid,kind,fmt,pid)
+                    return self.send_bytes(data,mime,filename='CNBTV-'+kind+'.'+fmt)
+                except (ValueError,KeyError,TypeError) as e:return jsonreply(self,{'erro':str(e)},400)
             if p=='/api/partida/editor':
                 try:return jsonreply(self, editor_get(c,q))
                 except (ValueError,KeyError,TypeError) as e:return jsonreply(self,{'erro':str(e)},400)
@@ -458,6 +490,17 @@ class Handler(BaseHTTPRequestHandler):
                     detalhes=str(d.get('detalhes',''))
                     extra_data=d.get('extra',{})
                     if not isinstance(extra_data,dict):raise ValueError('Dados extras inválidos')
+                    if mod=='jogadores' and extra_data.get('equipe'):
+                        if not c.execute("SELECT 1 FROM registros WHERE campeonato_id=? AND modulo='equipes' AND nome=?",(cid,extra_data['equipe'])).fetchone():
+                            raise ValueError('Informe o nome exato de uma equipe cadastrada')
+                    if mod=='suspensoes':
+                        aid=int(extra_data.get('jogador_id') or 0)
+                        if not c.execute("SELECT 1 FROM registros WHERE campeonato_id=? AND modulo='jogadores' AND id=?",(cid,aid)).fetchone():
+                            raise ValueError('Atleta não encontrado neste campeonato')
+                        if extra_data.get('status') not in ('Ativa','Cumprida','Cancelada'):raise ValueError('Status inválido')
+                        for key in ('inicio','fim'):
+                            if extra_data.get(key):date.fromisoformat(extra_data[key])
+                        if extra_data.get('inicio') and extra_data.get('fim') and extra_data['fim']<extra_data['inicio']:raise ValueError('Fim anterior ao início')
                     if mod=='partidas' and cid:
                         row=c.execute('SELECT dados FROM campeonatos WHERE id=?',(cid,)).fetchone()
                         cfg=json.loads(row['dados'])
@@ -508,35 +551,34 @@ def main():
     # Não troca nem apaga o banco permanente original.
     if not is_postgres() and DB.is_file():
         BACKUPS.mkdir(parents=True,exist_ok=True)
-        antes=BACKUPS/'ANTES_DA_V4_1.db'
+        antes=BACKUPS/'ANTES_DA_V5_0.db'
         if not antes.exists():
             with sqlite3.connect(DB) as origem, sqlite3.connect(antes) as destino:
                 origem.backup(destino)
-            print('Backup de segurança antes da V4.1:',antes)
+            print('Backup de segurança antes da V5.0:',antes)
     init_db()
     backup_db()
     try: server=ThreadingHTTPServer((HOST,PORT),Handler)
     except OSError:
         print(f'Porta {PORT} ocupada. Feche outro programa nessa porta.'); return
     url=f'http://127.0.0.1:{PORT}'
-    print('\nCNBTV CAMPEONATOS V4.2 — SUPABASE / GITHUB / RENDER / IDLE')
+    print('\nCNBTV CAMPEONATOS V5.0 — SUPABASE / GITHUB / RENDER / IDLE')
     print('No computador:', url)
-    addresses=network_addresses() if not cloud_mode() else []
+    addresses=[]
     if cloud_mode():
         print('Modo online protegido por senha. Banco de dados: Supabase PostgreSQL.')
     elif addresses:
         print('No CELULAR, conectado no mesmo Wi-Fi:')
         for addr in addresses: print('  http://{}:{}'.format(addr, PORT))
     elif not cloud_mode():
-        print('Não identifiquei IP de rede local. No Windows, abra CMD > ipconfig > Endereço IPv4.')
-        print('Depois digite no celular http://SEU_IP:8765')
+        print('Modo local: acesso somente neste computador.')
     print('Admin:', url+'/admin', '\nBanco:', 'Supabase PostgreSQL' if is_postgres() else DB)
     if not cloud_mode():
-        print('ATENÇÃO: sem login local. Use APENAS em Wi-Fi confiável; não libere a porta no roteador.')
-        print('Se o celular não abrir, autorize Python no Firewall do Windows (redes privadas).')
+        print('Modo local sem senha, restrito ao computador.')
     print('Ctrl+C para encerrar.\n')
     if not cloud_mode():
-        threading.Timer(0.8,lambda:webbrowser.open(url)).start()
+        threading.Timer(0.8,lambda:webbrowser.open(url+'/admin')).start()
     try:server.serve_forever()
     except KeyboardInterrupt:server.server_close()
 if __name__=='__main__':main()
+
