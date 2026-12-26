@@ -33,6 +33,8 @@ def meta(cfg,g):
 def html_doc(c,cid,kind,pid,visual):
     title='Súmula' if kind=='sumula' else 'Carteirinhas'
     body='<div class="print-actions"><a class="op-link" href="/central?cid='+str(cid)+'&aba=documentos">← Documentos</a><button class="op-button" data-print>Imprimir / salvar PDF</button></div>'
+    endpoint=f'/api/central/documento?cid={cid}&tipo={kind}&id={pid}'
+    body=body.replace('</div>', ''.join(f'<a class="op-link" href="{endpoint}&formato={ext}">{label}</a>' for ext,label in [('pdf','PDF'),('docx','Word (DOCX)'),('xlsx','Excel (XLSX)'),('csv','CSV')])+'</div>',1)
     brand='<img class="doc-logo" src="'+esc(visual['logo'])+'" alt="CNB TV">' if good_photo(visual.get('logo')) else '<strong class="doc-wordmark">CNB<span>TV</span></strong>'
     if kind=='sumula':
         cfg,g,info=data(c,cid,pid);x=g['extra'];comp,notes=complement(x)
@@ -63,7 +65,7 @@ def pdf_doc(c,cid,kind,pid,visual,load_image):
         from reportlab.lib.utils import ImageReader
     except ImportError as e:
         raise ValueError('Para PDF direto, instale as dependências locais ou use Visualizar / imprimir.') from e
-    navy=HexColor('#102542');red=HexColor('#c42e47');ink=HexColor('#142b48');gray=HexColor('#5c7089');line=HexColor('#cdd8e4');light=HexColor('#e9eff7')
+    navy=HexColor('#102542');blue=HexColor('#19476d');red=HexColor('#bf2443');ink=HexColor('#142b48');gray=HexColor('#5c7089');line=HexColor('#cdd8e4');light=HexColor('#e9eff7')
     buf=io.BytesIO();page=landscape(A4) if kind=='sumula' else A4;W,H=page
     p=Canvas(buf,pagesize=page);p.setTitle('CNB TV - '+kind)
     def text(s,x,y,size=9,color=ink,font='Helvetica',width=None):
@@ -86,7 +88,7 @@ def pdf_doc(c,cid,kind,pid,visual,load_image):
             except Exception:pass
         text('CNB TV',x,y+h/2-5,min(16,h/2),color,'Helvetica-Bold',w)
     def header(title,sub=''):
-        box(0,H-62,W,62,navy);box(0,H-65,W,3,red);logo(24,H-51,90,38)
+        box(0,H-62,W,62,blue);box(0,H-62,116,62,navy);box(0,H-65,W,3,red);logo(24,H-51,90,38)
         text(title,130,H-28,19,white,'Helvetica-Bold',W-160);text(sub,130,H-45,9,white,width=W-160)
     def footer(page_num):
         p.setStrokeColor(line);p.line(24,23,W-24,23);text('CNB TV · A TV que tem a sua cara! · Documento da organização',24,10,7,gray);text(str(page_num),W-40,10,8,gray)
@@ -107,7 +109,7 @@ def pdf_doc(c,cid,kind,pid,visual,load_image):
             top=H-82;col=(W-48)/4
             for i,(k,v) in enumerate(meta(cfg,g)):
                 xx=24+(i%4)*col;yy=top-(i//4)*32;text(k.upper(),xx,yy,7,gray,'Helvetica-Bold');text(v or '—',xx,yy-13,10,ink,'Helvetica-Bold',col-6)
-            yy=top-76;box(24,yy-39,W-48,39,light);text(g['nome'],35,yy-24,13,ink,'Helvetica-Bold',(W-100)/3);text(score(g),W/2-32,yy-26,19,red,'Helvetica-Bold',80);text(x.get('adversario'),W/2+77,yy-24,13,ink,'Helvetica-Bold',W/2-112)
+            yy=top-76;box(24,yy-39,W-48,39,blue);box(W/2-55,yy-39,110,39,red);text(g['nome'],35,yy-24,13,white,'Helvetica-Bold',(W-100)/3);text(score(g),W/2-32,yy-26,19,white,'Helvetica-Bold',80);text(x.get('adversario'),W/2+77,yy-24,13,white,'Helvetica-Bold',W/2-112)
             yy-=59;half=(W-60)/2
             for n,(team,rows) in enumerate(rosters):
                 xx=24+n*(half+12)
@@ -119,7 +121,7 @@ def pdf_doc(c,cid,kind,pid,visual,load_image):
                 text('Técnico: '+str((teamrec or {}).get('extra',{}).get('tecnico','') or '________________'),xx,low-15,8,gray,width=half)
             footer(pg+1);p.showPage()
         events=[[e.get('minuto',''),e.get('tipo',''),e.get('equipe',''),e.get('jogador','')] for e in info['eventos']]
-        chunks=[events[i:i+15] for i in range(0,len(events),15)] or [[]]
+        chunks=[events[i:i+12] for i in range(0,len(events),12)] or [[]]
         for j,rows in enumerate(chunks):
             header('SÚMULA · ARBITRAGEM E OCORRÊNCIAS',cfg.get('titulo','')+' / Jogo '+str(pid))
             top=H-84;text('ARBITRAGEM E MESA',24,top,10,ink,'Helvetica-Bold')
@@ -156,7 +158,7 @@ def pdf_doc(c,cid,kind,pid,visual,load_image):
             text(cfg.get('titulo'),tx,yy+ch-46,7,gray,width=tw);text(r['nome'],tx,yy+ch-61,11,ink,'Helvetica-Bold',tw)
             text(x.get('equipe',''),tx,yy+ch-74,9,red,'Helvetica-Bold',tw);text(cfg.get('categoria') or cfg.get('modalidade'),tx,yy+ch-87,8,ink,width=tw)
             text('Camisa '+str(x.get('camisa','—'))+' · '+str(x.get('posicao','')),tx,yy+ch-100,8,ink,width=tw)
-            box(xx,yy,cw,20,navy);text('ID CNB '+str(cid)+'-'+str(r['id']),xx+8,yy+8,7,white,'Helvetica-Bold',cw/2-8);text('Val.: '+str(cfg.get('termino') or 'competição'),xx+cw/2,yy+8,7,white,width=cw/2-8)
+            box(xx,yy,cw,20,blue);text('ID CNB '+str(cid)+'-'+str(r['id']),xx+8,yy+8,7,white,'Helvetica-Bold',cw/2-8);text('Val.: '+str(cfg.get('termino') or 'competição'),xx+cw/2,yy+8,7,white,width=cw/2-8)
             if index==7 or i==len(rows)-1:footer(i//8+1);p.showPage()
     else:raise ValueError('Documento desconhecido')
     p.save();return buf.getvalue()
