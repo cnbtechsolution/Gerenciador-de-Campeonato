@@ -168,6 +168,8 @@ def editor_post(c,d):
             status=d.get('valor')
             if status not in ('Agendado','Em andamento','Encerrado','Não realizado'):
                 raise ValueError('Status inválido')
+            if status!=extra.get('status'):
+                extra.pop('vencedor_desempate',None);extra.pop('criterio_desempate',None)
             extra['status']=status
             if status in ('Encerrado','Não realizado'):
                 clock=_clock_view(state)
@@ -305,3 +307,4 @@ def editor_post(c,d):
     state['jogadores']=data
     _persist(c,cid,pid,state)
     return {'ok':True}
+
