@@ -301,6 +301,7 @@ def editor_post(c,d):
         if not isinstance(events,list):events=[];state['eventos']=events
         events.append({'id':uuid.uuid4().hex,'tipo':'substituicao','equipe':team,'sai':leaving['nome'],'entra':entering['nome'],
                        'numero_sai':leaving['numero'],'numero_entra':entering['numero'],
+                       'periodo':_clock_view(state)['periodo'],'minuto':_clock_view(state)['segundos']//60,
                        'registrado_em':datetime.now(timezone.utc).isoformat()})
     else:
         raise ValueError('Operação não disponível nesta etapa')
