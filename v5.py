@@ -87,12 +87,20 @@ def public_page(c, q, visual):
     body='<a class="back" href="/publico">← Todas as competições</a><section class="hero"><span class="eyebrow">'+esc(cfg.get('modalidade','').upper())+' · '+esc(cfg.get('status'))+'</span><h1>'+esc(cfg.get('titulo'))+'</h1><p>'+esc(cfg.get('subtitulo'))+'</p><p>'+esc(cfg.get('descricao'))+'</p></section>'
     body+='<nav class="tabs"><a href="#classificacao">Classificação</a><a href="#jogos">Jogos</a><a href="#ranking">Artilharia</a><a href="#equipes">Equipes</a></nav>'
     body+='<section id="classificacao"><h2>Classificação</h2><div class="pills">'+phase_links+'</div>'+ (tables or '<p>Classificação por marcas não disponível neste portal.</p>')+'</section>'
-    body+='<section id="jogos"><h2>Calendário e resultados</h2>'+table(['Fase','Rodada','Data','Hora','Local','Mandante','Placar','Visitante','Status'],schedule)+'</section>'
+    body+='<section id="jogos"><h2>Calendário e resultados</h2>'+table(['Fase','Rodada','Data','Hora','Local','Equipe A','Placar','Equipe B','Status'],schedule)+'</section>'
     body+='<section id="ranking"><h2>Artilharia e cartões</h2>'+table(['Atleta','Equipe','Gols','Jogos','Amarelos','Vermelhos'],[[r['nome'], r['equipe'],r['gols'],r['jogos'],r['amarelos'],r['vermelhos']] for r in rank])+'</section>'
     body+='<section id="equipes"><h2>Equipes</h2>'+table(['Equipe','Grupo'],[[r['nome'],r['extra'].get('grupo','')] for r in records(c,cid,'equipes')])+'</section>'
     sponsors=records(c,cid,'patrocinadores')
     if sponsors: body+='<section><h2>Apoios e patrocinadores</h2>'+table(['Nome'],[[r['nome']] for r in sponsors])+'</section>'
     if cfg.get('regras'):body+='<section><h2>Regulamento</h2><p class="preline">'+esc(cfg['regras'])+'</p></section>'
+    if cfg.get('modalidade')=='atletismo':
+        marks={}
+        for r in records(c,cid,'resultado'):
+            x=r['extra'];marks.setdefault((x.get('prova','Prova'),x.get('criterio','tempo'),x.get('unidade','')),[]).append((r['nome'],x.get('marca',0)))
+        body+='<section><h2>Resultados por prova</h2>'+''.join('<h3>'+esc(prova)+'</h3>'+table(['Posição','Atleta / participante','Marca','Unidade'],[[i+1,n,v,u] for i,(n,v) in enumerate(sorted(values,key=lambda item:float(item[1]),reverse=crit=='distancia'))]) for (prova,crit,u),values in marks.items())+'</section>'
+
+    from cnb_ops import public_extra
+    body+=public_extra(c,cid,cfg)
     return 200,layout(cfg.get('titulo','Campeonato'),body,visual.get('logo'))
 
 def report(c,cid,kind,pid=None):
