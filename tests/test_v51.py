@@ -81,11 +81,16 @@ class Central(unittest.TestCase):
         fx.update(status='Encerrado',gols1=1,gols2=0,data='2026-12-25')
         self.post('/api/registro/salvar',{'cid':cid,'mod':'partidas','id':final['id'],'nome':final['nome'],'extra':fx})
         op('disciplina_baixa',id=susp['id'],partida=final['id']);self.assertEqual(json.loads(rows('suspensoes')[0]['extra'])['status'],'Cumprida')
-        op('sumula_dados',partida=g1,inicio_real='20:00',final_real='20:40',observacoes='Ocorrência registrada',faltas_a='3',faltas_b='2')
+        op('sumula_dados',partida=g1,inicio_real='20:00',final_real='20:40',observacoes='Ocorrência registrada',faltas_a='3',faltas_b='2',entrada_a_1='19:55',atraso_inicio_1='2 min')
         op('conteudo',tipo='Notícia',titulo='Notícia <script>',texto='Texto de teste',publicado='1')
         from PIL import Image
         photo=io.BytesIO();Image.new('RGB',(40,40),'#123456').save(photo,format='PNG')
         raw=photo.getvalue()
+        image_url='/uploads/'+'a'*32+'.png';(app.UPLOADS/('a'*32+'.png')).write_bytes(raw)
+        team=next(r for r in rows('equipes') if r['nome']=='Azul');te=json.loads(team['extra']);te.update(escudo=image_url,cor_primaria='#19633F',cor_secundaria='#F8CB38')
+        self.post('/api/registro/salvar',{'cid':cid,'mod':'equipes','id':team['id'],'nome':team['nome'],'extra':te})
+        athlete=rows('jogadores')[0];ae=json.loads(athlete['extra']);ae.update(foto=image_url,nascimento='2000-04-09')
+        self.post('/api/registro/salvar',{'cid':cid,'mod':'jogadores','id':athlete['id'],'nome':athlete['nome'],'extra':ae})
         op('conteudo',tipo='Foto',titulo='Foto teste',publicado='1',arquivo='data:image/png;base64,'+base64.b64encode(raw).decode())
         with app.conn() as c:media=app.cnb_ops.read(c,cid,'conteudo')[-1]
         self.assertEqual(self.req(f'/publico/material?cid={cid}&id={media["id"]}')[1],raw)
@@ -111,7 +116,11 @@ class Central(unittest.TestCase):
         for tab in ('inicio','inscricoes','chaves','disciplina','arbitragem','documentos','publicacao','integracao'):
             self.assertEqual(self.req(f'/central?cid={cid}&aba={tab}')[0],200,tab)
         for kind,ident in [('sumula',g1),('carteirinhas',aid),('carteirinhas',0)]:
-            self.assertEqual(self.req(f'/documentos?cid={cid}&tipo={kind}&id={ident}')[0],200)
+            status,html=self.req(f'/documentos?cid={cid}&tipo={kind}&id={ident}');self.assertEqual(status,200)
+            self.assertIn(b'19633F',html)
+            if kind=='carteirinhas':
+                self.assertIn(b'team-escudo',html);self.assertIn(b'09/04/2000',html)
+                self.assertNotIn(b'ID CNB',html)
             status,blob=self.req(f'/api/central/documento?cid={cid}&tipo={kind}&id={ident}');self.assertEqual(status,200,blob[:300])
             from pypdf import PdfReader
             pages=PdfReader(io.BytesIO(blob)).pages;self.assertGreater(len(pages),0)
@@ -135,8 +144,12 @@ class Central(unittest.TestCase):
                 else:content=raw.decode('utf-8-sig')
                 self.assertIn('Atleta Azul',content)
                 self.assertNotIn('SEGREDO',content)
+                self.assertNotIn('ID CNB',content)
+                self.assertNotIn('A TV que tem a sua cara!',content)
+                if fmt=='docx' and kind=='carteirinhas':self.assertGreaterEqual(len(doc.inline_shapes),2)
+                if kind=='carteirinhas':self.assertIn('09/04/2000',content)
                 if kind=='sumula':
-                    for value in ('Azul','Vermelho','Ocorrência registrada','20:00','20:40','Árbitro Teste'):
+                    for value in ('Azul','Vermelho','Ocorrência registrada','20:00','20:40','Árbitro Teste','19:55','2 min'):
                         self.assertIn(value,content)
             self.assertEqual(self.req(base+'&formato=exe')[0],400)
 
