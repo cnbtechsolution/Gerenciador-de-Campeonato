@@ -509,5 +509,5 @@ def snapshot(c,cid):
     games=[]
     for g in records(c,cid,'partidas'):
         x=g['extra'];data=editor_get(c,{'cid':[str(cid)],'id':[str(g['id'])]})
-        games.append({'id':g['id'],'equipe_a':g['nome'],'equipe_b':x.get('adversario'),'placar_a':x.get('gols1'),'placar_b':x.get('gols2'),'fase':x.get('fase'),'rodada':x.get('rodada'),'data':x.get('data'),'hora':x.get('hora'),'local':x.get('local'),'status':x.get('status'),'elencos':data['elencos'],'eventos':[{k:e.get(k) for k in ('tipo','equipe','jogador','jogador_id','minuto','periodo')} for e in data['eventos']]})
+        games.append({'id':g['id'],'equipe_a':g['nome'],'equipe_b':x.get('adversario'),'placar_a':x.get('gols1'),'placar_b':x.get('gols2'),'fase':x.get('fase'),'rodada':x.get('rodada'),'data':x.get('data'),'hora':x.get('hora'),'local':x.get('local'),'status':x.get('status'),'elencos':{t:[a for a in rows if a.get('relacionado',True)] for t,rows in data['elencos'].items()},'eventos':[{k:e.get(k) for k in ('tipo','equipe','jogador','jogador_id','minuto','periodo')} for e in data['eventos']]})
     return {'schema':'cnbtv.campeonatos.v1','campeonato':{'id':cid,'titulo':cfg.get('titulo'),'categoria':cfg.get('categoria'),'modalidade':cfg.get('modalidade')},'partidas':games}
