@@ -1,4 +1,4 @@
-"""CNBTV CAMPEONATOS V5.2 — IDLE/SQLite ou Render/Supabase PostgreSQL."""
+"""CNBTV CAMPEONATOS V5.3 — IDLE/SQLite ou Render/Supabase PostgreSQL."""
 import base64
 import json
 import mimetypes
@@ -441,10 +441,10 @@ class Handler(BaseHTTPRequestHandler):
                     if p=='/api/central/arte':
                         return self.send_bytes(cnb_docs.result_art(c,cid,pid,visual,load_image),'image/png',filename='CNBTV-resultado-'+str(pid)+'.png')
                     fmt=q.get('formato',['pdf'])[0].lower()
-                    if fmt=='pdf':return self.send_bytes(cnb_docs.pdf_doc(c,cid,kind,pid,visual,load_image),'application/pdf',filename='CNBTV-'+kind+'.pdf')
+                    if fmt=='pdf':return self.send_bytes(cnb_docs.pdf_doc(c,cid,kind,pid,visual,load_image),'application/pdf',filename=kind+('-'+str(pid) if pid else '')+'.pdf')
                     import cnb_office
                     mime,blob=cnb_office.export(c,cid,kind,pid,fmt,visual,load_image)
-                    return self.send_bytes(blob,mime,filename='CNBTV-'+kind+'.'+fmt)
+                    return self.send_bytes(blob,mime,filename=kind+('-'+str(pid) if pid else '')+'.'+fmt)
                 except PermissionError:return jsonreply(self,{'erro':'Acesso restrito'},403)
                 except (ValueError,KeyError,TypeError) as e:return jsonreply(self,{'erro':str(e)},400)
             if p=='/api/exportar':
@@ -625,7 +625,10 @@ class Handler(BaseHTTPRequestHandler):
                     detalhes=str(d.get('detalhes',''))
                     extra_data=d.get('extra',{})
                     if not isinstance(extra_data,dict):raise ValueError('Dados extras inválidos')
-                    if mod=='jogadores' and extra_data.get('equipe'):
+                    if mod=='equipes':
+                        for key in ('cor_primaria','cor_secundaria'):
+                            if extra_data.get(key) and not re.fullmatch(r'#[0-9a-fA-F]{6}',str(extra_data[key])):raise ValueError('Cor de equipe inválida')
+                    if mod in ('jogadores','equipe_tecnica') and extra_data.get('equipe'):
                         if not c.execute("SELECT 1 FROM registros WHERE campeonato_id=? AND modulo='equipes' AND nome=?",(cid,extra_data['equipe'])).fetchone():
                             raise ValueError('Informe o nome exato de uma equipe cadastrada')
                     if mod=='suspensoes':
@@ -720,7 +723,7 @@ def main():
     except OSError:
         print(f'Porta {PORT} ocupada. Feche outro programa nessa porta.'); return
     url=f'http://127.0.0.1:{PORT}'
-    print('\nCNBTV CAMPEONATOS V5.2 — SUPABASE / GITHUB / RENDER / IDLE')
+    print('\nCNBTV CAMPEONATOS V5.3 — SUPABASE / GITHUB / RENDER / IDLE')
     print('No computador:', url)
     addresses=[]
     if cloud_mode():
